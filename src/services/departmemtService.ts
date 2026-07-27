@@ -14,6 +14,15 @@ const addDepartment = async (employee: DepartmentFormData) => {
     return response.data;
 };
 
+const updateDepartment = async (id: string, department: DepartmentFormData) => {
+    const response = await api.put(
+        "department/department",
+        { id, departmentName: department.departmentName }
+    );
+
+    return response.data;
+};
+
 const deleteDepartment = async (id: number | string) => {
     const response = await api.delete(`department/department/${id}`);
     return response.data;
@@ -21,6 +30,7 @@ const deleteDepartment = async (id: number | string) => {
 const departmentService = {
     getDepartments,
     addDepartment,
+    updateDepartment,
     deleteDepartment
 };
 

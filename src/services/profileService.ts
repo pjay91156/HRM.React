@@ -21,8 +21,23 @@ const updateMyProfilePicture = async (file: File) => {
     return response.data;
 };
 
+const changePassword = async (currentPassword: string, newPassword: string) => {
+    const response = await api.put("/Profile/me/change-password", {
+        currentPassword,
+        newPassword
+    });
+    return response.data;
+};
+
+const updateTwoFactorPreference = async (enabled: boolean) => {
+    const response = await api.put("/Profile/me/two-factor", { enabled });
+    return response.data;
+};
+
 export default {
     getMyProfile,
     updateMyProfile,
-    updateMyProfilePicture
+    updateMyProfilePicture,
+    changePassword,
+    updateTwoFactorPreference
 };

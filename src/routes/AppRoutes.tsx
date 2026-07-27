@@ -1,6 +1,8 @@
 import { Routes, Route } from "react-router-dom";
 import Login from "../pages/Login";
 import Register from "../pages/Register";
+import ForgotPassword from "../pages/ForgotPassword";
+import ResetPassword from "../pages/ResetPassword";
 import HRMDashboard from "../pages/Dashboard";
 import Employee from "../pages/Employee";
 import Departament from "../pages/Department"
@@ -16,6 +18,7 @@ import MyAttendance from "../pages/MyAttendance";
 import TeamAttendance from "../pages/TeamAttendance";
 import RegularizeAttendance from "../pages/RegularizeAttendance";
 import TeamRegularizeAttendanceRequests from "../pages/TeamRegularizeRequest";
+import MyRegularizationRequests from "../pages/MyRegularizationRequests";
 import PerformanceCycle from "../pages/PerformaceCycle";
 import PerformanceRating from "../pages/PerformanceRating";
 import PerformanceTemplate from "../pages/PerformanceTemplate";
@@ -32,6 +35,7 @@ import MyBookings from "../pages/MyBookings";
 import BookingCalendar from "../pages/BookingCalendar";
 import BookingReport from "../pages/BookingReport";
 import CompanyDocuments from "../pages/CompanyDocuments";
+import CompanyInformationPage from "../pages/CompanyInformationPage";
 
 export default function AppRoutes() {
   return (
@@ -39,6 +43,8 @@ export default function AppRoutes() {
       <Route path="/" element={<Login />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route element={<Layout />}>
 
         <Route path="/dashboard" element={<HRMDashboard />} />
@@ -54,6 +60,7 @@ export default function AppRoutes() {
         <Route path="/my-attendance" element={<MyAttendance />} />
         <Route path="/team-attendance" element={<TeamAttendance />} />
         <Route path="/regularize-attendance" element={<RegularizeAttendance />} />
+          <Route path="/my-regularization-requests" element={<MyRegularizationRequests />} />
           <Route path="/team-regularize-attendance-requests" element={<TeamRegularizeAttendanceRequests />} />
             <Route path="/performance-cycles" element={<PerformanceCycle />} />
             <Route path="/performance-ratings" element={<PerformanceRating />} />
@@ -71,7 +78,7 @@ export default function AppRoutes() {
             <Route path="/meeting-room/my-bookings" element={<MyBookings />} />
             <Route path="/meeting-room/calendar" element={<BookingCalendar />} />
             <Route path="/meeting-room/report" element={<BookingReport />} />
-
+            <Route path="/company-information" element={<CompanyInformationPage />} />
       </Route>
     </Routes>
   );

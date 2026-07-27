@@ -1,5 +1,5 @@
-import React, {  useState } from 'react';
-import { type DepartmentFormData } from '../../models/Department';
+import React, { useEffect, useState } from 'react';
+import { type Department, type DepartmentFormData } from '../../models/Department';
 import Loader from "../../components/common/Loader";
 
 interface AddDepartmentModalProps {
@@ -7,26 +7,38 @@ interface AddDepartmentModalProps {
     onClose: () => void;
     onAddDepartment: (department: DepartmentFormData) => Promise<void>;
     loading: boolean;
+    editingDepartment?: Department | null;
 }
 
 const AddDepartmentModal: React.FC<AddDepartmentModalProps> = ({
     isOpen,
     onClose,
     onAddDepartment,
-    loading
+    loading,
+    editingDepartment = null
 }) => {
+    const isEditMode = !!editingDepartment;
 
     const [formData, setFormData] = useState<DepartmentFormData>({
         departmentName: '',
-        
-    });
- 
-    const [errors, setErrors] = useState({
-        departmentName: "",
-        
+
     });
 
-  
+    const [errors, setErrors] = useState({
+        departmentName: "",
+
+    });
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        if (editingDepartment) {
+            setFormData({ departmentName: editingDepartment.departmentName });
+        } else {
+            setFormData({ departmentName: "" });
+        }
+        setErrors({ departmentName: "" });
+    }, [isOpen, editingDepartment]);
 
     if (!isOpen) return null;
 
@@ -75,7 +87,7 @@ const AddDepartmentModal: React.FC<AddDepartmentModalProps> = ({
 
                 {/* Header (Sticky at top) */}
                 <div className="flex items-center justify-between p-6 pb-4 border-b border-gray-100 dark:border-slate-800">
-                    <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">Add Department</h2>
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">{isEditMode ? "Edit Department" : "Add Department"}</h2>
                     <button onClick={onClose} className="text-gray-400 dark:text-slate-500 hover:text-gray-600">✕</button>
                 </div>
 
@@ -119,6 +131,8 @@ const AddDepartmentModal: React.FC<AddDepartmentModalProps> = ({
                         >
                             {loading ? (
                                 <Loader size="sm" />
+                            ) : isEditMode ? (
+                                "Update Department"
                             ) : (
                                 "Add Department"
                             )}

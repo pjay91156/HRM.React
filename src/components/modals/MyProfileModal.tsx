@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Mail, Briefcase, Building2, CalendarDays, User as UserIcon, Users, Camera } from "lucide-react";
+import { Mail, Briefcase, Building2, CalendarDays, User as UserIcon, Users, Camera, ShieldCheck } from "lucide-react";
 import { toast } from "react-toastify";
 import profileService from "../../services/profileService";
 import { type MyProfile } from "../../models/Profile";
@@ -21,6 +21,8 @@ const MyProfileModal: React.FC<MyProfileModalProps> = ({ isOpen, onClose, onUpda
 
     const [formData, setFormData] = useState({ firstName: "", lastName: "", phoneNumber: "" });
     const [errors, setErrors] = useState({ firstName: "", lastName: "", phoneNumber: "" });
+    const [togglingTwoFactor, setTogglingTwoFactor] = useState(false);
+    const [twoFactorError, setTwoFactorError] = useState("");
 
     useEffect(() => {
         if (isOpen) {
@@ -77,6 +79,27 @@ const MyProfileModal: React.FC<MyProfileModalProps> = ({ isOpen, onClose, onUpda
             }
         } finally {
             setUploadingPicture(false);
+        }
+    };
+
+    const handleToggleTwoFactor = async () => {
+        if (!profile || profile.twoFactorMandatory) return;
+
+        setTwoFactorError("");
+        setTogglingTwoFactor(true);
+        try {
+            const response = await profileService.updateTwoFactorPreference(!profile.twoFactorEnabled);
+            if (response.success) {
+                setProfile(response.data);
+                onUpdated(response.data);
+            } else {
+                setTwoFactorError(response.message || "Unable to update two-step verification.");
+            }
+        } catch (error: any) {
+            console.error(error);
+            setTwoFactorError(error?.response?.data?.message || "Unable to update two-step verification.");
+        } finally {
+            setTogglingTwoFactor(false);
         }
     };
 
@@ -264,6 +287,44 @@ const MyProfileModal: React.FC<MyProfileModalProps> = ({ isOpen, onClose, onUpda
                                     </div>
                                 )}
                             </div>
+
+                            {/* Security */}
+                            {/* <div className="pt-2 border-t border-gray-100 dark:border-slate-800 space-y-3">
+                                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-slate-500 pt-3">
+                                    Security
+                                </p>
+
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="flex items-start gap-3">
+                                        <ShieldCheck size={16} className="text-gray-400 dark:text-slate-500 shrink-0 mt-0.5" />
+                                        <div>
+                                            <p className="text-sm text-gray-700 dark:text-slate-300">Two-Step Verification</p>
+                                            <p className="text-xs text-gray-400 dark:text-slate-500">
+                                                {profile.twoFactorMandatory
+                                                    ? "Required by your company for all employees."
+                                                    : "Get a code emailed to you each time you log in."}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={handleToggleTwoFactor}
+                                        disabled={togglingTwoFactor || profile.twoFactorMandatory}
+                                        title={profile.twoFactorMandatory ? "Required by your company" : undefined}
+                                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${(profile.twoFactorEnabled || profile.twoFactorMandatory) ? "bg-[#6C63FF]" : "bg-gray-300 dark:bg-slate-700"
+                                            }`}
+                                    >
+                                        <span
+                                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${(profile.twoFactorEnabled || profile.twoFactorMandatory) ? "translate-x-6" : "translate-x-1"
+                                                }`}
+                                        />
+                                    </button>
+                                </div>
+                                {twoFactorError && (
+                                    <p className="text-red-500 text-xs">{twoFactorError}</p>
+                                )}
+                            </div> */}
                         </div>
 
                         <div className="flex justify-end space-x-3 p-6 border-t border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-b-xl">

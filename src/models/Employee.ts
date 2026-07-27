@@ -6,6 +6,10 @@ export interface EmployeeResponse {
     email: string;
     departmentName: string;
     designationName: string;
+    departmentId: string;
+    designationId: string;
+    managerId: string | null;
+    phone: string | null;
     joiningDate: string;
     isActive: boolean;
     role: "Employee" | "Admin" | "SuperAdmin";

@@ -1,10 +1,11 @@
-import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
+import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react";
 import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import {
     LayoutDashboard, Users, Building2, ChevronDown, LogOut, Briefcase,
     CalendarRange, Clock, Menu, Bell, Sun, Moon, User, Lock, Settings, TrendingUp,
     FileSpreadsheet,
     DoorOpen,
+   
     Layers3,
     Package,
     CalendarClock,
@@ -25,12 +26,14 @@ import { logout } from "../services/authService";
 import profileService from "../services/profileService";
 import { type MyProfile } from "../models/Profile";
 import MyProfileModal from "../components/modals/MyProfileModal";
+import ChangePasswordModal from "../components/modals/ChangePasswordModal";
 import { getMediaUrl } from "../utils/media";
 
 interface NavSubItem {
     id: string;
     label: string;
     path: string;
+    adminOnly?: boolean;
 }
 
 interface NavItem {
@@ -39,6 +42,7 @@ interface NavItem {
     icon: React.ReactNode;
     path?: string;
     subItems?: NavSubItem[];
+    adminOnly?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -48,7 +52,7 @@ const NAV_ITEMS: NavItem[] = [
         label: "Employees",
         icon: <Users size={18} />,
         subItems: [
-            { id: "AllEmployees", label: "All Employees", path: "/employees" },
+            { id: "AllEmployees", label: "All Employees", path: "/employees", adminOnly: true },
             { id: "MyTeam", label: "My Team", path: "/myteam" },
         ],
     },
@@ -57,7 +61,7 @@ const NAV_ITEMS: NavItem[] = [
         label: "Leave Management",
         icon: <CalendarRange size={18} />,
         subItems: [
-            { id: "LeaveTypes", label: "Leave Types", path: "/leave-types" },
+            { id: "LeaveTypes", label: "Leave Types", path: "/leave-types", adminOnly: true },
             { id: "ApplyLeave", label: "Apply Leave", path: "/leave-request" },
             { id: "MyLeaves", label: "My Leaves", path: "/my-leaves" },
             { id: "TeamLeaves", label: "Team Leaves", path: "/team-leaves" },
@@ -72,15 +76,16 @@ const NAV_ITEMS: NavItem[] = [
             { id: "MyAttendance", label: "My Attendance", path: "/my-attendance" },
             { id: "TeamAttendance", label: "Team Attendance", path: "/team-attendance" },
             { id: "RegularizeAttendance", label: "Regularize Attendance", path: "/regularize-attendance" },
+            { id: "MyRegularizationRequests", label: "My Regularization Requests", path: "/my-regularization-requests" },
             { id: "TeamRegularizeAttendanceRequests", label: "Team Regularize Attendance Requests", path: "/team-regularize-attendance-requests" },
         ],
     },
     {
         id: "PerformanceManagement", label: "Performance", icon: <TrendingUp size={18} />,
         subItems: [
-            { id: "Performance Cycle", label: "Performance Cycle", path: "/performance-cycles" },
-            { id: "Performance Rating", label: "Performance Rating", path: "/performance-ratings" },
-            { id: "Performance Template", label: "Performance Template", path: "/performance-templates" },
+            { id: "Performance Cycle", label: "Performance Cycle", path: "/performance-cycles", adminOnly: true },
+            { id: "Performance Rating", label: "Performance Rating", path: "/performance-ratings", adminOnly: true },
+            { id: "Performance Template", label: "Performance Template", path: "/performance-templates", adminOnly: true },
             { id: "Review", label: " Review", path: "/review" },
             { id: "MyTeamReview", label: "My Team Review", path: "/my-team-review" },
 
@@ -95,16 +100,19 @@ const NAV_ITEMS: NavItem[] = [
                 id: "Floors",
                 label: "Floors",
                 path: "/meeting-room/floors",
+                adminOnly: true,
             },
             {
                 id: "Amenities",
                 label: "Amenities",
                 path: "/meeting-room/amenities",
+                adminOnly: true,
             },
             {
                 id: "MeetingRooms",
                 label: "Meeting Rooms",
                 path: "/meeting-room/rooms",
+                adminOnly: true,
             },
             {
                 id: "BookMeetingRoom",
@@ -125,13 +133,27 @@ const NAV_ITEMS: NavItem[] = [
                 id: "BookingReport",
                 label: "Booking Report",
                 path: "/meeting-room/report",
+                adminOnly: true,
             },
         ],
     },
-    { id: "Departments", label: "Departments", path: "/departments", icon: <Building2 size={18} /> },
-    { id: "Designations", label: "Designations", path: "/designations", icon: <Briefcase size={18} /> },
-    { id: "Reports", label: "Reports", path: "/reports", icon: <FileSpreadsheet size={18} /> },
+    { id: "Departments", label: "Departments", path: "/departments", icon: <Building2 size={18} />, adminOnly: true },
+    { id: "Designations", label: "Designations", path: "/designations", icon: <Briefcase size={18} />, adminOnly: true },
+    { id: "Reports", label: "Reports", path: "/reports", icon: <FileSpreadsheet size={18} />, adminOnly: true },
     { id: "CompanyDocuments", label: "Company Documents", path: "/company-documents", icon: <FileText size={18} /> },
+    {
+    id: "settings",
+    label: "Settings",
+    icon: <Settings size={18} />,
+    adminOnly: true,
+    subItems: [
+      {
+        id: "company-information",
+        label: "Company Information",
+
+        path: "/company-information",
+      }]
+    }
 ];
 
 const findActiveSection = (pathname: string) => {
@@ -173,6 +195,7 @@ const Layout: React.FC = () => {
     const [unreadCount, setUnreadCount] = useState(0);
     const [profile, setProfile] = useState<MyProfile | null>(null);
     const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+    const [isChangePasswordModalOpen, setIsChangePasswordModalOpen] = useState(false);
 
     const dropdownRef = useRef<HTMLDivElement>(null);
     const notifRef = useRef<HTMLDivElement>(null);
@@ -288,6 +311,23 @@ const Layout: React.FC = () => {
         ? `${profile.firstName?.[0] ?? ""}${profile.lastName?.[0] ?? ""}`.toUpperCase()
         : "";
     const profilePictureSrc = getMediaUrl(profile?.profilePictureUrl);
+
+    const visibleNavItems = useMemo(() => {
+        const isAdmin = profile?.role === "Admin" || profile?.role === "SuperAdmin";
+
+        if (isAdmin) return NAV_ITEMS;
+
+        return NAV_ITEMS
+            .filter((item) => !item.adminOnly)
+            .map((item) => {
+                if (!item.subItems) return item;
+
+                const subItems = item.subItems.filter((sub) => !sub.adminOnly);
+
+                return { ...item, subItems };
+            })
+            .filter((item) => !item.subItems || item.subItems.length > 0);
+    }, [profile?.role]);
     // const [isMeetingRoomOpen, setIsMeetingRoomOpen] = useState(false);
 
     // const openSectionState: Record<string, [boolean, (v: boolean) => void]> = {
@@ -449,7 +489,7 @@ const Layout: React.FC = () => {
                             <div className="py-2">
                                 {[
                                     { icon: <User size={16} />, label: "My Profile", onClick: () => { setIsProfileOpen(false); setIsProfileModalOpen(true); } },
-                                    { icon: <Lock size={16} />, label: "Change Password", onClick: undefined },
+                                    { icon: <Lock size={16} />, label: "Change Password", onClick: () => { setIsProfileOpen(false); setIsChangePasswordModalOpen(true); } },
                                 ].map((menuItem, i) => (
                                     <button
                                         key={i}
@@ -481,7 +521,7 @@ const Layout: React.FC = () => {
 
                     {/* Menu */}
                     <nav className="min-h-0 overflow-y-auto p-3 space-y-1">
-                        {NAV_ITEMS.map((item) => {
+                        {visibleNavItems.map((item) => {
                             if (!item.subItems) {
                                 const isActive = current?.id === item.id;
 
@@ -584,6 +624,10 @@ const Layout: React.FC = () => {
                 isOpen={isProfileModalOpen}
                 onClose={() => setIsProfileModalOpen(false)}
                 onUpdated={(updated) => setProfile(updated)}
+            />
+            <ChangePasswordModal
+                isOpen={isChangePasswordModalOpen}
+                onClose={() => setIsChangePasswordModalOpen(false)}
             />
         </div>
     );

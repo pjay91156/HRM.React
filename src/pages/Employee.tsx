@@ -31,16 +31,37 @@ const EmployeesTable: React.FC = () => {
     const [addEmployeeLoading, setAddEmployeeLoading] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState<boolean>(false);
     const [selectedEmployee, setSelectedEmployee] = useState<EmployeeResponse | null>(null);
+    const [editingEmployee, setEditingEmployee] = useState<EmployeeResponse | null>(null);
     const [currentEmployeeId, setCurrentEmployeeId] = useState<string | null>(null);
     const [currentRole, setCurrentRole] = useState<"Employee" | "Admin" | "SuperAdmin" | null>(null);
     const [roleChangingId, setRoleChangingId] = useState<string | null>(null);
 
+    const openAddModal = () => {
+        setEditingEmployee(null);
+        setIsModalOpen(true);
+    };
+
+    const openEditModal = (emp: EmployeeResponse) => {
+        setEditingEmployee(emp);
+        setIsModalOpen(true);
+    };
+
+    const closeModal = () => {
+        setIsModalOpen(false);
+        setEditingEmployee(null);
+    };
+
     const handleAddEmployeeSubmit = async (newEmployeeData: any) => {
         try {
             setAddEmployeeLoading(true);
-            await employeeService.addEmployee(newEmployeeData);
 
-            setIsModalOpen(false);
+            if (editingEmployee) {
+                await employeeService.updateEmployee(editingEmployee.id, newEmployeeData);
+            } else {
+                await employeeService.addEmployee(newEmployeeData);
+            }
+
+            closeModal();
             await loadEmployees();
         } catch (error) {
             console.error(error);
@@ -157,7 +178,7 @@ const EmployeesTable: React.FC = () => {
                 </div>
                 <button
                     className="inline-flex items-center justify-center gap-2 bg-[#6C63FF] hover:bg-[#5B52F5] text-white text-sm font-medium px-4 py-2.5 rounded-xl transition-colors duration-150 shadow-sm"
-                    onClick={() => setIsModalOpen(true)}
+                    onClick={openAddModal}
                 >
                     <Plus size={16} />
                     Add Employee
@@ -244,7 +265,10 @@ const EmployeesTable: React.FC = () => {
                                                     {emp.role === "Admin" ? <ShieldMinus size={15} /> : <ShieldCheck size={15} />}
                                                 </button>
                                             )}
-                                            <button className="text-slate-400 dark:text-slate-500 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors duration-150">
+                                            <button
+                                                className="text-slate-400 dark:text-slate-500 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors duration-150"
+                                                onClick={() => openEditModal(emp)}
+                                            >
                                                 <Edit2 size={15} />
                                             </button>
                                             <button
@@ -277,9 +301,10 @@ const EmployeesTable: React.FC = () => {
 
             <AddEmployeeModal
                 isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
+                onClose={closeModal}
                 onAddEmployee={handleAddEmployeeSubmit}
                 loading={addEmployeeLoading}
+                editingEmployee={editingEmployee}
             />
             <DeleteEmployeeModal
                 isOpen={isDeleteModalOpen}

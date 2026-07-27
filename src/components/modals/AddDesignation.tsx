@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { type DesignationFormData } from '../../models/Designation';
+import { type Designation, type DesignationFormData } from '../../models/Designation';
 import { type Department } from '../../models/Department';
 import departmentService from '../../services/departmemtService'; // Adjust path if needed
 import Loader from "../../components/common/Loader";
@@ -9,14 +9,18 @@ interface AddDesignationModalProps {
     onClose: () => void;
     onAddDesignation: (designation: DesignationFormData) => Promise<void>;
     loading: boolean;
+    editingDesignation?: Designation | null;
 }
 
 const AddDesignationModal: React.FC<AddDesignationModalProps> = ({
     isOpen,
     onClose,
     onAddDesignation,
-    loading
+    loading,
+    editingDesignation = null
 }) => {
+    const isEditMode = !!editingDesignation;
+
     // Dropdown options state
     const [departments, setDepartments] = useState<Department[]>([]);
     const [fetchingDepartments, setFetchingDepartments] = useState(false);
@@ -48,6 +52,20 @@ const AddDesignationModal: React.FC<AddDesignationModalProps> = ({
             loadDepartments();
         }
     }, [isOpen]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        if (editingDesignation) {
+            setFormData({
+                name: editingDesignation.designationName,
+                departmentId: editingDesignation.departmentId
+            });
+        } else {
+            setFormData({ name: "", departmentId: "" });
+        }
+        setErrors({ name: "", departmentId: "" });
+    }, [isOpen, editingDesignation]);
 
     if (!isOpen) return null;
 
@@ -96,7 +114,7 @@ const AddDesignationModal: React.FC<AddDesignationModalProps> = ({
 
                 {/* Header (Sticky at top) */}
                 <div className="flex items-center justify-between p-6 pb-4 border-b border-gray-100 dark:border-slate-800">
-                    <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">Add Designation</h2>
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">{isEditMode ? "Edit Designation" : "Add Designation"}</h2>
                     <button onClick={onClose} className="text-gray-400 dark:text-slate-500 hover:text-gray-600">✕</button>
                 </div>
 
@@ -172,6 +190,8 @@ const AddDesignationModal: React.FC<AddDesignationModalProps> = ({
                         >
                             {loading ? (
                                 <Loader size="sm" />
+                            ) : isEditMode ? (
+                                "Update Designation"
                             ) : (
                                 "Add Designation"
                             )}

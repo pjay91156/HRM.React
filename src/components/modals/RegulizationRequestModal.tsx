@@ -103,6 +103,7 @@ export default function AttendanceRegularizationModal({
     const [reason, setReason] = useState("");
     const [reasonError, setReasonError] = useState("");
     const [noChangesError, setNoChangesError] = useState("");
+    const [submitError, setSubmitError] = useState("");
 
     useEffect(() => {
 
@@ -123,6 +124,7 @@ export default function AttendanceRegularizationModal({
     const handleSubmit = async () => {
 
         setNoChangesError("");
+        setSubmitError("");
 
         if (validationError) {
             return;
@@ -147,7 +149,11 @@ export default function AttendanceRegularizationModal({
         const request = {
             attendanceId: attendanceData.attendanceId,
             reason,
-            sessionChanges
+            sessionChanges: sessionChanges.map(change =>
+                change.changeType === "add"
+                    ? { ...change, sessionId: null }
+                    : change
+            )
         };
 
         try {
@@ -156,10 +162,15 @@ export default function AttendanceRegularizationModal({
 
             if (response.success) {
                 onClose();
+            } else {
+                setSubmitError(response.message || "Unable to submit regularization request.");
             }
         }
-        catch (error) {
+        catch (error: any) {
             console.error(error);
+            setSubmitError(
+                error?.response?.data?.message || "Unable to submit regularization request."
+            );
         }
     };
     const handleTimeChange = (
@@ -465,6 +476,9 @@ export default function AttendanceRegularizationModal({
                                 )}
                                 {noChangesError && (
                                     <p className="text-red-500 text-sm mt-1">{noChangesError}</p>
+                                )}
+                                {submitError && (
+                                    <p className="text-red-500 text-sm mt-1">{submitError}</p>
                                 )}
                             </div>
 

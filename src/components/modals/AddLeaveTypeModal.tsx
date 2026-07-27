@@ -1,28 +1,50 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Loader from "../common/Loader";
-import { type LeaveTypeFormData } from '../../models/LeaveType';
+import { type LeaveTypeResponse, type LeaveTypeFormData } from '../../models/LeaveType';
 
 interface AddLeaveTypeModalProps {
     isOpen: boolean;
     onClose: () => void;
     onAddLeaveType: (data: LeaveTypeFormData) => Promise<void>;
     loading: boolean;
+    editingLeaveType?: LeaveTypeResponse | null;
 }
 
-const AddLeaveTypeModal: React.FC<AddLeaveTypeModalProps> = ({ isOpen, onClose, onAddLeaveType, loading }) => {
-    const [formData, setFormData] = useState<LeaveTypeFormData>({
-        leaveName: '',
-        leaveCode: '',
-        description: '',
-        defaultDays: '',
-        status: 'Active'
-    });
+const emptyFormValues: LeaveTypeFormData = {
+    leaveName: '',
+    leaveCode: '',
+    description: '',
+    defaultDays: '',
+    status: 'Active'
+};
+
+const AddLeaveTypeModal: React.FC<AddLeaveTypeModalProps> = ({ isOpen, onClose, onAddLeaveType, loading, editingLeaveType = null }) => {
+    const isEditMode = !!editingLeaveType;
+
+    const [formData, setFormData] = useState<LeaveTypeFormData>(emptyFormValues);
 
     const [errors, setErrors] = useState({
         leaveName: "",
         leaveCode: "",
         defaultDays: ""
     });
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        if (editingLeaveType) {
+            setFormData({
+                leaveName: editingLeaveType.leaveName,
+                leaveCode: editingLeaveType.leaveCode,
+                description: editingLeaveType.description,
+                defaultDays: editingLeaveType.defaultDays,
+                status: editingLeaveType.status
+            });
+        } else {
+            setFormData(emptyFormValues);
+        }
+        setErrors({ leaveName: "", leaveCode: "", defaultDays: "" });
+    }, [isOpen, editingLeaveType]);
 
     const validateForm = () => {
         const newErrors = { leaveName: "", leaveCode: "", defaultDays: "" };
@@ -71,7 +93,7 @@ const AddLeaveTypeModal: React.FC<AddLeaveTypeModalProps> = ({ isOpen, onClose, 
 
                 {/* Header */}
                 <div className="flex items-center justify-between p-6 pb-4 border-b border-gray-100 dark:border-slate-800">
-                    <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">Add Leave Type</h2>
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">{isEditMode ? "Edit Leave Type" : "Add Leave Type"}</h2>
                     <button type="button" onClick={onClose} className="text-gray-400 dark:text-slate-500 hover:text-gray-600 transition-colors">✕</button>
                 </div>
 
@@ -156,7 +178,7 @@ const AddLeaveTypeModal: React.FC<AddLeaveTypeModalProps> = ({ isOpen, onClose, 
                             disabled={loading}
                             className="rounded-lg bg-[#6C63FF] hover:bg-[#5B52F5] px-5 py-2.5 text-sm font-medium text-white  transition-colors"
                         >
-                            {loading ? <Loader size="sm" /> : "Save Leave Type"}
+                            {loading ? <Loader size="sm" /> : isEditMode ? "Update Leave Type" : "Save Leave Type"}
                         </button>
                     </div>
                 </form>

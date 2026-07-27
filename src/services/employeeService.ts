@@ -19,6 +19,21 @@ const addEmployee = async (employee: EmployeeFormData) => {
     return response.data;
 };
 
+const updateEmployee = async (id: string, employee: EmployeeFormData) => {
+    const response = await api.put("employee/employee", {
+        id,
+        firstName: employee.firstName,
+        lastName: employee.lastName,
+        email: employee.email,
+        phone: employee.phone,
+        departmentId: employee.departmentId,
+        designationId: employee.designationId,
+        managerId: employee.managerId
+    });
+
+    return response.data;
+};
+
 const deleteEmployee = async (id: number | string) => {
     const response = await api.delete(`employee/employee/${id}`);
     return response.data;
@@ -40,6 +55,7 @@ const employeeService = {
     getEmployees,
     getEmployeesByDepartment,
     addEmployee,
+    updateEmployee,
     getMyTeamHierarchy,
     updateEmployeeRole,
     deleteEmployee // ✅ Added to the exported service object

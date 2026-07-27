@@ -27,6 +27,16 @@ export const getPendingRegularizationRequests = async (): Promise<
     return response.data.data ?? [];
 };
 
+export const getMyRegularizationRequests = async (): Promise<
+    ManagerPendingRegularizationResponse[]
+> => {
+    const response = await api.get(
+        "/RegularizeAttendance/my-requests"
+    );
+
+    return response.data.data ?? [];
+};
+
 export const approveRejectRegularizationRequest = async (
     request: RegularizationApprovalRequest
 ) => {

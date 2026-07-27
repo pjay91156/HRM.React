@@ -12,6 +12,17 @@ const addLeaveType = async (data: LeaveTypeFormData) => {
     return response.data;
 };
 
+const updateLeaveType = async (id: string, data: LeaveTypeFormData) => {
+    const response = await api.put("leavetype", {
+        id,
+        leaveName: data.leaveName,
+        leaveCode: data.leaveCode,
+        description: data.description,
+        defaultDays: data.defaultDays
+    });
+    return response.data;
+};
+
 const deleteLeaveType = async (id: string) => {
     const response = await api.delete(`leavetype/${id}`);
     return response.data;
@@ -20,6 +31,7 @@ const deleteLeaveType = async (id: string) => {
 const leaveTypeService = {
     getLeaveTypes,
     addLeaveType,
+    updateLeaveType,
     deleteLeaveType
 };
 

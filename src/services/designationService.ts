@@ -27,6 +27,16 @@ const addDesignation = async (designationData: DesignationFormData) => {
     return response.data;
 };
 
+// Update an existing designation
+const updateDesignation = async (id: string, designationData: DesignationFormData) => {
+    const response = await api.put(`designation/designation`, {
+        id,
+        name: designationData.name,
+        departmentId: designationData.departmentId
+    });
+    return response.data;
+};
+
 // Delete an existing designation by its ID
 const deleteDesignation = async (id: string | number) => {
     const response = await api.delete(`designation/designation/${id}`);
@@ -36,6 +46,7 @@ const deleteDesignation = async (id: string | number) => {
 const designationService = {
     getDesignations,
     addDesignation,
+    updateDesignation,
     getAllDesignations,
     deleteDesignation
 };

@@ -13,6 +13,8 @@ export interface MyProfile {
     managerName: string | null;
     companyName: string;
     role: "Employee" | "Admin" | "SuperAdmin";
+    twoFactorEnabled: boolean;
+    twoFactorMandatory: boolean;
 }
 
 export interface UpdateMyProfileRequest {

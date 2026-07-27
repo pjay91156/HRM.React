@@ -13,6 +13,7 @@ export interface TodayAttendanceResponse {
     totalWorkingHours: number;
     canCheckIn: boolean;
     canCheckOut: boolean;
+    isOnLeave: boolean;
     sessions: AttendanceSessionResponse[];
 }
 export interface AttendanceSummaryResponse {
@@ -27,6 +28,8 @@ export interface WeeklyAttendanceDayResponse {
     workingHours: number;
 
     isPresent: boolean;
+
+    isOnLeave: boolean;
 }
 
 export interface WeeklyAttendanceSummaryResponse {

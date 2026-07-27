@@ -18,7 +18,7 @@ export interface AttendanceSessionsResponse {
     sessions: SessionResponse[];
 }
 export interface SessionChange {
-    sessionId: string;
+    sessionId: string | null;
     changeType: "edit" | "add" | "delete";
     before: {
         checkIn: string;

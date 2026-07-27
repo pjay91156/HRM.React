@@ -23,12 +23,34 @@ const DesignationsTable: React.FC = () => {
     const [addDesignationLoading, setAddDesignationLoading] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState<boolean>(false);
     const [selectedDesignation, setSelectedDesignation] = useState<Designation | null>(null);
+    const [editingDesignation, setEditingDesignation] = useState<Designation | null>(null);
+
+    const openAddModal = () => {
+        setEditingDesignation(null);
+        setIsModalOpen(true);
+    };
+
+    const openEditModal = (des: Designation) => {
+        setEditingDesignation(des);
+        setIsModalOpen(true);
+    };
+
+    const closeModal = () => {
+        setIsModalOpen(false);
+        setEditingDesignation(null);
+    };
 
     const handleAddDesignationSubmit = async (newDesignationData: any) => {
         try {
             setAddDesignationLoading(true);
-            await designationService.addDesignation(newDesignationData);
-            setIsModalOpen(false);
+
+            if (editingDesignation) {
+                await designationService.updateDesignation(editingDesignation.id, newDesignationData);
+            } else {
+                await designationService.addDesignation(newDesignationData);
+            }
+
+            closeModal();
             await loadDesignations();
         } catch (error) {
             console.error(error);
@@ -95,9 +117,9 @@ const DesignationsTable: React.FC = () => {
                     <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Designations</h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Manage and organize company job titles and roles</p>
                 </div>
-                <button 
-                    className="inline-flex items-center justify-center gap-2 bg-[#6C63FF] hover:bg-[#5B52F5] text-white text-sm font-medium px-4 py-2.5 rounded-xl transition-colors duration-150 shadow-sm" 
-                    onClick={() => setIsModalOpen(true)}
+                <button
+                    className="inline-flex items-center justify-center gap-2 bg-[#6C63FF] hover:bg-[#5B52F5] text-white text-sm font-medium px-4 py-2.5 rounded-xl transition-colors duration-150 shadow-sm"
+                    onClick={openAddModal}
                 >
                     <Plus size={16} />
                     Add Designation
@@ -174,7 +196,10 @@ const DesignationsTable: React.FC = () => {
 
                                     <td className="py-4 px-6 text-right">
                                         <div className="flex items-center justify-end gap-1.5">
-                                            <button className="text-slate-400 dark:text-slate-500 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors duration-150">
+                                            <button
+                                                className="text-slate-400 dark:text-slate-500 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors duration-150"
+                                                onClick={() => openEditModal(des)}
+                                            >
                                                 <Edit2 size={15} />
                                             </button>
                                             <button
@@ -206,9 +231,10 @@ const DesignationsTable: React.FC = () => {
 
             <AddDesignationModal
                 isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
+                onClose={closeModal}
                 onAddDesignation={handleAddDesignationSubmit}
                 loading={addDesignationLoading}
+                editingDesignation={editingDesignation}
             />
             <DeleteDesignationModal
                 isOpen={isDeleteModalOpen}

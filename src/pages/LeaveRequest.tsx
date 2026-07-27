@@ -36,6 +36,7 @@ const LeaveRequest: React.FC = () => {
     const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([]);
     const [leaveBalances, setLeaveBalances] = useState<LeaveBalance[]>([]);
     const [totalDays, setTotalDays] = useState<number>(0);
+    const [submitError, setSubmitError] = useState("");
 
     const {
         register,
@@ -57,6 +58,7 @@ const LeaveRequest: React.FC = () => {
     const fromDate = watch("fromDate");
     const toDate = watch("toDate");
     const leaveDuration = watch("leaveDuration");
+    const leaveTypeId = watch("leaveTypeId");
 
     const fromDateInputRef = useRef<HTMLInputElement | null>(null);
     const toDateInputRef = useRef<HTMLInputElement | null>(null);
@@ -153,13 +155,29 @@ const LeaveRequest: React.FC = () => {
         const start = new Date(fromDate);
         const end = new Date(toDate);
 
-        const diff = end.getTime() - start.getTime();
-        const days = Math.floor(diff / (1000 * 60 * 60 * 24)) + 1;
+        let days = 0;
+        for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+            const dayOfWeek = d.getDay();
+            if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+                days++;
+            }
+        }
 
-        setTotalDays(days > 0 ? days : 0);
+        setTotalDays(days);
     }, [fromDate, toDate, leaveDuration]);
 
     const onSubmit = async (data: LeaveRequestFormData) => {
+        setSubmitError("");
+
+        const balance = leaveBalances.find((b) => b.leaveTypeId === data.leaveTypeId);
+
+        if (balance && totalDays > balance.remainingDays) {
+            setSubmitError(
+                `Insufficient leave balance. You have ${balance.remainingDays} day(s) remaining for this leave type.`
+            );
+            return;
+        }
+
         try {
             // Map the single "Leave Duration" dropdown selection to the backend's
             // LeaveDuration + HalfDayPeriod fields.
@@ -170,12 +188,18 @@ const LeaveRequest: React.FC = () => {
                         ? { ...data, leaveDuration: 2, halfDayPeriod: 2 }
                         : { ...data, leaveDuration: 1, halfDayPeriod: null };
 
-            await leaveRequestService.applyLeave(payload);
+            const response = await leaveRequestService.applyLeave(payload);
+
+            if (response?.success === false) {
+                setSubmitError(response.message || "Unable to apply leave.");
+                return;
+            }
 
             navigate("/my-leaves");
         }
-        catch (error) {
+        catch (error: any) {
             console.error(error);
+            setSubmitError(error?.response?.data?.message || "Unable to apply leave.");
         }
     };
 
@@ -356,6 +380,20 @@ const LeaveRequest: React.FC = () => {
                                 readOnly
                                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-4 py-2.5 text-sm"
                             />
+                            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                                Weekends are excluded from the day count.
+                            </p>
+                            {(() => {
+                                const balance = leaveBalances.find((b) => b.leaveTypeId === leaveTypeId);
+                                if (balance && totalDays > balance.remainingDays) {
+                                    return (
+                                        <p className="text-red-500 text-sm mt-1">
+                                            Exceeds your remaining balance of {balance.remainingDays} day(s) for this leave type.
+                                        </p>
+                                    );
+                                }
+                                return null;
+                            })()}
                         </div>
 
                         {/* Reason */}
@@ -381,6 +419,12 @@ const LeaveRequest: React.FC = () => {
                                 </p>
                             )}
                         </div>
+
+                        {submitError && (
+                            <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-600">
+                                {submitError}
+                            </div>
+                        )}
 
                         {/* Submit */}
                         <div className="flex justify-end">

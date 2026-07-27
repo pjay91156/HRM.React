@@ -20,13 +20,34 @@ const DepartmentsTable: React.FC = () => {
     const [addDepartmentLoading, setAddDepartmentLoading] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState<boolean>(false);
     const [selectedDepartment, setSelectedDepartment] = useState<Department | null>(null);
+    const [editingDepartment, setEditingDepartment] = useState<Department | null>(null);
+
+    const openAddModal = () => {
+        setEditingDepartment(null);
+        setIsModalOpen(true);
+    };
+
+    const openEditModal = (dep: Department) => {
+        setEditingDepartment(dep);
+        setIsModalOpen(true);
+    };
+
+    const closeModal = () => {
+        setIsModalOpen(false);
+        setEditingDepartment(null);
+    };
 
     const handleAddDeparatmentSubmit = async (newDepartmentData: any) => {
         try {
             setAddDepartmentLoading(true);
-            const response = await departmentService.addDepartment(newDepartmentData);
 
-            setIsModalOpen(false);
+            if (editingDepartment) {
+                await departmentService.updateDepartment(editingDepartment.id, newDepartmentData);
+            } else {
+                await departmentService.addDepartment(newDepartmentData);
+            }
+
+            closeModal();
             await loadDepartments();
         } catch (error) {
             console.error(error);
@@ -87,9 +108,9 @@ const DepartmentsTable: React.FC = () => {
                     <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Departments</h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Manage and organize company business divisions</p>
                 </div>
-                <button 
-                    className="inline-flex items-center justify-center gap-2 bg-[#6C63FF] hover:bg-[#5B52F5] text-white text-sm font-medium px-4 py-2.5 rounded-xl transition-colors duration-150 shadow-sm" 
-                    onClick={() => setIsModalOpen(true)}
+                <button
+                    className="inline-flex items-center justify-center gap-2 bg-[#6C63FF] hover:bg-[#5B52F5] text-white text-sm font-medium px-4 py-2.5 rounded-xl transition-colors duration-150 shadow-sm"
+                    onClick={openAddModal}
                 >
                     <Plus size={16} />
                     Add Department
@@ -134,7 +155,10 @@ const DepartmentsTable: React.FC = () => {
 
                                     <td className="py-4 px-6 text-right">
                                         <div className="flex items-center justify-end gap-1.5">
-                                            <button className="text-slate-400 dark:text-slate-500 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors duration-150">
+                                            <button
+                                                className="text-slate-400 dark:text-slate-500 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors duration-150"
+                                                onClick={() => openEditModal(dep)}
+                                            >
                                                 <Edit2 size={15} />
                                             </button>
                                             <button
@@ -167,9 +191,10 @@ const DepartmentsTable: React.FC = () => {
 
             <AddDepartmentModal
                 isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
+                onClose={closeModal}
                 onAddDepartment={handleAddDeparatmentSubmit}
                 loading={addDepartmentLoading}
+                editingDepartment={editingDepartment}
             />
             <DeleteDepartmentModal
                 isOpen={isDeleteModalOpen}

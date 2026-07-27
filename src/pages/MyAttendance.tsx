@@ -405,9 +405,11 @@ const MyAttendance: React.FC = () => {
                                     className="mt-0.5 flex-shrink-0"
                                 />
                                 <span>
-                                    {isToday
-                                        ? "You can check in multiple times in a day"
-                                        : "Check-in is only available for today's date"}
+                                    {isToday && attendanceHistory?.isOnLeave
+                                        ? "You're on approved leave today. Check-in is not allowed."
+                                        : isToday
+                                            ? "You can check in multiple times in a day"
+                                            : "Check-in is only available for today's date"}
                                 </span>
                             </div>
 
@@ -460,9 +462,11 @@ const MyAttendance: React.FC = () => {
                                     className="mt-0.5 flex-shrink-0"
                                 />
                                 <span>
-                                    {isToday
-                                        ? "You can check out multiple times in a day"
-                                        : "Check-out is only available for today's date"}
+                                    {isToday && attendanceHistory?.isOnLeave
+                                        ? "You're on approved leave today. Check-out is not allowed."
+                                        : isToday
+                                            ? "You can check out multiple times in a day"
+                                            : "Check-out is only available for today's date"}
                                 </span>
                             </div>
 
@@ -634,9 +638,9 @@ const MyAttendance: React.FC = () => {
                                     </div>
 
                                     <div className="flex items-center gap-2">
-                                        <span className={`w-2 h-2 rounded-full ${day.isPresent ? 'bg-emerald-500' : isWeeklyOff ? 'bg-gray-400' : 'bg-rose-400'}`} />
-                                        <span className={`text-xs font-semibold ${day.isPresent ? 'text-emerald-700' : isWeeklyOff ? 'text-gray-500' : 'text-rose-600'}`}>
-                                            {day.isPresent ? "Present" : isWeeklyOff ? "Weekly Off" : "Absent"}
+                                        <span className={`w-2 h-2 rounded-full ${day.isOnLeave ? 'bg-indigo-500' : day.isPresent ? 'bg-emerald-500' : isWeeklyOff ? 'bg-gray-400' : 'bg-rose-400'}`} />
+                                        <span className={`text-xs font-semibold ${day.isOnLeave ? 'text-indigo-700' : day.isPresent ? 'text-emerald-700' : isWeeklyOff ? 'text-gray-500' : 'text-rose-600'}`}>
+                                            {day.isOnLeave ? "On Leave" : day.isPresent ? "Present" : isWeeklyOff ? "Weekly Off" : "Absent"}
                                         </span>
                                     </div>
                                 </div>

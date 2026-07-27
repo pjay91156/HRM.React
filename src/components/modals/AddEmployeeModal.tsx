@@ -3,7 +3,7 @@ import { type Department } from '../../models/Department';
 import departmentservice from '../../services/departmemtService';
 import designationService from '../../services/designationService';
 import employeeService from '../../services/employeeService';
-import { type EmployeeFormData } from '../../models/Employee';
+import { type EmployeeResponse, type EmployeeFormData } from '../../models/Employee';
 import Loader from "../../components/common/Loader";
 
 interface AddEmployeeModalProps {
@@ -11,25 +11,30 @@ interface AddEmployeeModalProps {
     onClose: () => void;
     onAddEmployee: (employee: EmployeeFormData) => Promise<void>;
     loading: boolean;
+    editingEmployee?: EmployeeResponse | null;
 }
+
+const emptyFormValues: EmployeeFormData = {
+    firstName: '',
+    lastName: '',
+    email: '',
+    empCode: '',
+    phone: '',
+    departmentId: '',
+    designationId: '',
+    managerId: '',
+};
 
 const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
     isOpen,
     onClose,
     onAddEmployee,
-    loading
+    loading,
+    editingEmployee = null
 }) => {
+    const isEditMode = !!editingEmployee;
 
-    const [formData, setFormData] = useState<EmployeeFormData>({
-        firstName: '',
-        lastName: '',
-        email: '',
-        empCode: '',
-        phone: '',
-        departmentId: '',
-        designationId: '',
-        managerId: '', // Fixed: unified field name from managerId to managerId
-    });
+    const [formData, setFormData] = useState<EmployeeFormData>(emptyFormValues);
 
     const [errors, setErrors] = useState({
         firstName: "",
@@ -76,6 +81,29 @@ const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
             loadDepartments();
         }
     }, [isOpen]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        if (editingEmployee) {
+            setFormData({
+                firstName: editingEmployee.firstName,
+                lastName: editingEmployee.lastName,
+                email: editingEmployee.email,
+                empCode: editingEmployee.employeeCode,
+                phone: editingEmployee.phone ?? "",
+                departmentId: editingEmployee.departmentId,
+                designationId: editingEmployee.designationId,
+                managerId: editingEmployee.managerId ?? ""
+            });
+        } else {
+            setFormData(emptyFormValues);
+        }
+        setErrors({
+            firstName: "", lastName: "", email: "", empCode: "",
+            phone: "", departmentId: "", designationId: "", managerId: ""
+        });
+    }, [isOpen, editingEmployee]);
 
     // Outside click handlers for custom dropdowns
     useEffect(() => {
@@ -231,7 +259,7 @@ const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
                 {/* Header (Sticky at top) */}
                 <div className="flex items-center justify-between p-6 pb-4 border-b border-gray-100 dark:border-slate-800">
-                    <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">Add Employee</h2>
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">{isEditMode ? "Edit Employee" : "Add Employee"}</h2>
                     <button type="button" onClick={onClose} className="text-gray-400 dark:text-slate-500 hover:text-gray-600">✕</button>
                 </div>
 
@@ -298,7 +326,8 @@ const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                                 placeholder="EMP001"
                                 value={formData.empCode}
                                 onChange={handleChange}
-                                className={`w-full rounded-lg border px-4 py-2.5 text-sm bg-gray-50 dark:bg-slate-950 ${errors.empCode ? "border-red-500" : "border-gray-200 dark:border-slate-700"}`}
+                                disabled={isEditMode}
+                                className={`w-full rounded-lg border px-4 py-2.5 text-sm bg-gray-50 dark:bg-slate-950 disabled:opacity-60 disabled:cursor-not-allowed ${errors.empCode ? "border-red-500" : "border-gray-200 dark:border-slate-700"}`}
                             />
                             {errors.empCode && <p className="text-red-500 text-sm mt-1">{errors.empCode}</p>}
                         </div>
@@ -484,6 +513,8 @@ const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                         >
                             {loading ? (
                                 <Loader size="sm" />
+                            ) : isEditMode ? (
+                                "Update Employee"
                             ) : (
                                 "Add Employee"
                             )}

@@ -13,6 +13,22 @@ const LeaveTypes: React.FC = () => {
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [selected, setSelected] = useState<LeaveTypeResponse | null>(null);
+    const [editingLeaveType, setEditingLeaveType] = useState<LeaveTypeResponse | null>(null);
+
+    const openAddModal = () => {
+        setEditingLeaveType(null);
+        setIsAddModalOpen(true);
+    };
+
+    const openEditModal = (lt: LeaveTypeResponse) => {
+        setEditingLeaveType(lt);
+        setIsAddModalOpen(true);
+    };
+
+    const closeModal = () => {
+        setIsAddModalOpen(false);
+        setEditingLeaveType(null);
+    };
 
     useEffect(() => { loadLeaveTypes(); }, []);
 
@@ -29,8 +45,12 @@ const LeaveTypes: React.FC = () => {
     };
 
     const handleAdd = async (data: any) => {
-        await leaveTypeService.addLeaveType(data);
-        setIsAddModalOpen(false);
+        if (editingLeaveType) {
+            await leaveTypeService.updateLeaveType(editingLeaveType.id, data);
+        } else {
+            await leaveTypeService.addLeaveType(data);
+        }
+        closeModal();
         loadLeaveTypes();
     };
 
@@ -54,9 +74,9 @@ const LeaveTypes: React.FC = () => {
                     <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Leave Types</h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Manage and configure your leave policies</p>
                 </div>
-                <button 
-                    className="inline-flex items-center justify-center gap-2 bg-[#6C63FF] hover:bg-[#5B52F5] text-white text-sm font-medium px-4 py-2.5 rounded-xl transition-colors duration-150 shadow-sm" 
-                    onClick={() => setIsAddModalOpen(true)}
+                <button
+                    className="inline-flex items-center justify-center gap-2 bg-[#6C63FF] hover:bg-[#5B52F5] text-white text-sm font-medium px-4 py-2.5 rounded-xl transition-colors duration-150 shadow-sm"
+                    onClick={openAddModal}
                 >
                     <Plus size={16} />
                     Add Leave Type
@@ -103,7 +123,10 @@ const LeaveTypes: React.FC = () => {
                                     <td className="py-4 px-4 text-sm text-slate-900 dark:text-slate-100">{lt.defaultDays}</td>
                                     <td className="py-4 px-6 text-right">
                                         <div className="flex items-center justify-end gap-1.5">
-                                            <button className="text-slate-400 dark:text-slate-500 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors duration-150">
+                                            <button
+                                                className="text-slate-400 dark:text-slate-500 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors duration-150"
+                                                onClick={() => openEditModal(lt)}
+                                            >
                                                 <Edit2 size={15} />
                                             </button>
                                             <button 
@@ -134,11 +157,12 @@ const LeaveTypes: React.FC = () => {
                 )}
             </div>
 
-            <AddLeaveTypeModal 
-                isOpen={isAddModalOpen} 
-                onClose={() => setIsAddModalOpen(false)} 
-                onAddLeaveType={handleAdd} 
-                loading={false} 
+            <AddLeaveTypeModal
+                isOpen={isAddModalOpen}
+                onClose={closeModal}
+                onAddLeaveType={handleAdd}
+                loading={false}
+                editingLeaveType={editingLeaveType}
             />
             <DeleteLeaveTypeModal 
                 isOpen={isDeleteModalOpen} 
