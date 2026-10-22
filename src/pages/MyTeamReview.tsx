@@ -4,11 +4,16 @@ import performanceReviewService from "../services/performanceReviewService";
 import { type ReviewListItem } from "../models/Review";
 import Loader from "../components/common/Loader";
 import PerformanceReviewDetail from "../components/performance/PerformanceReviewDetail";
+import { EmptyState, PageHeader, Pagination, StatusBadge, type BadgeTone } from "../components/ui";
 
-const statusBadge: Record<string, string> = {
-    "Not Started": "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300",
-    Submitted: "bg-amber-50 text-amber-600",
-    Completed: "bg-emerald-50 text-emerald-600"
+const PAGE_SIZE = 10;
+
+// "Not Started"/"Submitted" aren't in StatusBadge's built-in status map, so we
+// override the tone explicitly; "Completed" already resolves to success by default.
+const statusTone = (status: string): BadgeTone | undefined => {
+    if (status === "Not Started") return "neutral";
+    if (status === "Submitted") return "warning";
+    return undefined;
 };
 
 const MyTeamReview: React.FC = () => {
@@ -16,6 +21,7 @@ const MyTeamReview: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState<"active" | "history">("active");
     const [selectedReviewId, setSelectedReviewId] = useState<string | null>(null);
+    const [page, setPage] = useState(1);
 
     useEffect(() => {
         loadReviews();
@@ -33,6 +39,11 @@ const MyTeamReview: React.FC = () => {
         }
     };
 
+    const handleTabChange = (tab: "active" | "history") => {
+        setActiveTab(tab);
+        setPage(1);
+    };
+
     if (selectedReviewId) {
         return (
             <PerformanceReviewDetail
@@ -48,26 +59,22 @@ const MyTeamReview: React.FC = () => {
     }
 
     const filteredReviews = reviews.filter((r) => (activeTab === "active" ? !r.isHistory : r.isHistory));
+    const paginatedReviews = filteredReviews.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
     return (
-        <div className="space-y-6 max-w-[1600px] mx-auto">
-            <div>
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">My Team Review</h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                    Rate your direct reports for active performance cycles.
-                </p>
-            </div>
+        <div className="space-y-6">
+            <PageHeader title="My Team Review" description="Rate your direct reports for active performance cycles." />
 
             <div className="flex gap-2 border-b border-slate-200 dark:border-slate-700">
                 <button
-                    onClick={() => setActiveTab("active")}
-                    className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${activeTab === "active" ? "border-[#6C63FF] text-[#6C63FF]" : "border-transparent text-slate-500 dark:text-slate-400"}`}
+                    onClick={() => handleTabChange("active")}
+                    className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${activeTab === "active" ? "border-primary-600 text-primary-600" : "border-transparent text-slate-500 dark:text-slate-400"}`}
                 >
                     Active Cycles
                 </button>
                 <button
-                    onClick={() => setActiveTab("history")}
-                    className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${activeTab === "history" ? "border-[#6C63FF] text-[#6C63FF]" : "border-transparent text-slate-500 dark:text-slate-400"}`}
+                    onClick={() => handleTabChange("history")}
+                    className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${activeTab === "history" ? "border-primary-600 text-primary-600" : "border-transparent text-slate-500 dark:text-slate-400"}`}
                 >
                     History
                 </button>
@@ -78,44 +85,41 @@ const MyTeamReview: React.FC = () => {
                     <Loader />
                 </div>
             ) : filteredReviews.length === 0 ? (
-                <div className="p-16 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700">
-                    <div className="inline-flex p-3 bg-slate-50 dark:bg-slate-950 text-slate-400 dark:text-slate-500 rounded-full mb-3">
-                        <ClipboardList size={24} />
-                    </div>
-                    <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                        No {activeTab === "active" ? "active" : "past"} team reviews found
-                    </h3>
-                </div>
+                <EmptyState
+                    icon={ClipboardList}
+                    title={`No ${activeTab === "active" ? "active" : "past"} team reviews found`}
+                />
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {filteredReviews.map((review) => (
-                        <button
-                            key={review.id}
-                            onClick={() => setSelectedReviewId(review.id)}
-                            className="text-left bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-5 hover:border-indigo-300 dark:hover:border-indigo-600 transition-colors"
-                        >
-                            <div className="flex items-start justify-between gap-3">
-                                <div>
-                                    <h3 className="font-semibold text-slate-900 dark:text-slate-100">{review.employeeName}</h3>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400">{review.cycleName}</p>
-                                    <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                                        <CalendarDays size={13} />
-                                        {review.reviewPeriodStart} - {review.reviewPeriodEnd}
-                                    </p>
+                <>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {paginatedReviews.map((review) => (
+                            <button
+                                key={review.id}
+                                onClick={() => setSelectedReviewId(review.id)}
+                                className="text-left bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 hover:border-primary-300 dark:hover:border-primary-700 transition-colors"
+                            >
+                                <div className="flex items-start justify-between gap-3">
+                                    <div>
+                                        <h3 className="font-semibold text-slate-900 dark:text-slate-100">{review.employeeName}</h3>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">{review.cycleName}</p>
+                                        <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                                            <CalendarDays size={13} />
+                                            {review.reviewPeriodStart} - {review.reviewPeriodEnd}
+                                        </p>
+                                    </div>
+                                    <ChevronRight size={18} className="text-slate-400 dark:text-slate-500 shrink-0" />
                                 </div>
-                                <ChevronRight size={18} className="text-slate-400 dark:text-slate-500 shrink-0" />
-                            </div>
-                            <div className="mt-4 flex items-center justify-between">
-                                <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${statusBadge[review.status] ?? "bg-slate-100 text-slate-600"}`}>
-                                    {review.status}
-                                </span>
-                                {review.isWindowOpen && (
-                                    <span className="text-xs font-medium text-indigo-600">Editable now</span>
-                                )}
-                            </div>
-                        </button>
-                    ))}
-                </div>
+                                <div className="mt-4 flex items-center justify-between">
+                                    <StatusBadge status={review.status} tone={statusTone(review.status)} />
+                                    {review.isWindowOpen && (
+                                        <span className="text-xs font-medium text-primary-600 dark:text-primary-400">Editable now</span>
+                                    )}
+                                </div>
+                            </button>
+                        ))}
+                    </div>
+                    <Pagination page={page} pageSize={PAGE_SIZE} totalItems={filteredReviews.length} onPageChange={setPage} />
+                </>
             )}
         </div>
     );

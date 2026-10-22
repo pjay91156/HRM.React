@@ -3,13 +3,29 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from "react-router-dom";
 import AddPerformanceSkillModal from "../components/modals/AddPerformanceSkillModal";
 import DeletePerformanceSkillModal from "../components/modals/DeletePerformanceSkillModal";
-import Loader from "../components/common/Loader";
 import performanceSkillService from "../services/performanceSkillService";
 import performanceCategoryService from "../services/performanceCategoryService";
 import { type PerformanceSkill, type PerformanceSkillFormData } from "../models/PerformanceSkill";
 import { type PerformanceCategory } from "../models/PerformanceCategory";
+import {
+    Button,
+    Card,
+    IconButton,
+    PageHeader,
+    EmptyState,
+    TableContainer,
+    Table,
+    THead,
+    TH,
+    TBody,
+    TR,
+    TD,
+    TableLoadingOverlay,
+    Pagination,
+} from "../components/ui";
 
 const MAX_TOTAL_WEIGHTAGE = 100;
+const PAGE_SIZE = 10;
 
 const PerformanceSkillPage: React.FC = () => {
     const { templateId, categoryId } = useParams<{ templateId: string; categoryId: string }>();
@@ -26,6 +42,8 @@ const PerformanceSkillPage: React.FC = () => {
 
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState<boolean>(false);
     const [skillToDelete, setSkillToDelete] = useState<PerformanceSkill | null>(null);
+
+    const [page, setPage] = useState(1);
 
     useEffect(() => {
         if (categoryId) {
@@ -53,6 +71,8 @@ const PerformanceSkillPage: React.FC = () => {
         () => [...skills].sort((a, b) => a.displayOrder - b.displayOrder),
         [skills]
     );
+
+    const paginatedSkills = sortedSkills.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
     const totalWeightage = useMemo(
         () => skills.reduce((sum, skill) => sum + skill.weightage, 0),
@@ -144,48 +164,45 @@ const PerformanceSkillPage: React.FC = () => {
     };
 
     const weightageBarColor =
-        totalWeightage >= MAX_TOTAL_WEIGHTAGE ? "bg-emerald-500" : "bg-[#6C63FF]";
+        totalWeightage >= MAX_TOTAL_WEIGHTAGE ? "bg-emerald-500" : "bg-primary-500";
 
     return (
-        <div className="space-y-6 max-w-[1600px] mx-auto p-6">
-            {/* HEADER */}
-            <div>
-                <button
-                    onClick={() => navigate(`/performance-templates/${templateId}/categories`)}
-                    className="flex items-center gap-1.5 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-[#6C63FF] dark:hover:text-indigo-400 mb-3 transition-colors"
-                >
-                    <ArrowLeft size={16} /> Back to Categories
-                </button>
+        <div className="space-y-6">
+            <Button
+                variant="ghost"
+                size="sm"
+                leftIcon={<ArrowLeft size={16} />}
+                onClick={() => navigate(`/performance-templates/${templateId}/categories`)}
+                className="-ml-3"
+            >
+                Back to Categories
+            </Button>
 
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div>
-                        <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">
-                            {category ? category.categoryName : "Skills"}
-                        </h1>
-                        <p className="text-slate-500 dark:text-slate-400 mt-1">
-                            Define skills and their weightage for this category
-                        </p>
-                    </div>
+            <PageHeader
+                title={category ? category.categoryName : "Skills"}
+                description="Define skills and their weightage for this category"
+                actions={
                     <div className="flex flex-col items-end gap-1">
-                        <button
-                            className="flex items-center gap-2 bg-[#6C63FF] hover:bg-[#5B52F5] disabled:bg-slate-300 disabled:dark:bg-slate-700 disabled:cursor-not-allowed text-white px-5 py-2.5 rounded-xl font-medium shadow-sm transition-colors"
+                        <Button
+                            variant="primary"
+                            leftIcon={<Plus size={16} />}
                             onClick={openAddModal}
                             disabled={!canAddSkill}
                             title={!canAddSkill ? "Weightage is fully allocated (100%)" : undefined}
                         >
-                            <Plus size={18} /> Add Skill
-                        </button>
+                            Add Skill
+                        </Button>
                         {!loading && !canAddSkill && skills.length > 0 && (
                             <span className="text-xs text-slate-400 dark:text-slate-500">
                                 Weightage fully allocated
                             </span>
                         )}
                     </div>
-                </div>
-            </div>
+                }
+            />
 
             {/* WEIGHTAGE SUMMARY */}
-            <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm">
+            <Card>
                 <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Total Weightage Allocated</span>
                     <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -198,78 +215,67 @@ const PerformanceSkillPage: React.FC = () => {
                         style={{ width: `${Math.min(totalWeightage, MAX_TOTAL_WEIGHTAGE)}%` }}
                     />
                 </div>
-            </div>
+            </Card>
 
             {/* SKILL LIST */}
-            <div className="relative min-h-[200px]">
-                {loading && (
-                    <div className="absolute inset-0 z-40 bg-white/60 dark:bg-slate-900/60 backdrop-blur-[1px] rounded-2xl">
-                        <Loader />
-                    </div>
-                )}
-
-                {!loading && sortedSkills.length === 0 && (
-                    <div className="p-16 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl">
-                        <div className="inline-flex p-3 bg-slate-50 dark:bg-slate-950 text-slate-400 dark:text-slate-500 rounded-full mb-3">
-                            <Sparkles size={24} />
-                        </div>
-                        <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100">No skills yet</h3>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-xs mx-auto">
-                            Add a skill and assign it a weightage to build out this category.
-                        </p>
-                    </div>
-                )}
-
-                {sortedSkills.length > 0 && (
-                    <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
-                        {sortedSkills.map((skill) => (
-                            <div
-                                key={skill.id}
-                                className="flex items-stretch hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-                            >
-                                <div className="w-1.5 shrink-0 bg-[#6C63FF]" />
-
-                                <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6 py-4 px-5">
-                                    <span className="shrink-0 self-start sm:self-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
+            <TableContainer>
+                <Table>
+                    <THead>
+                        <tr>
+                            <TH>Order</TH>
+                            <TH>Skill</TH>
+                            <TH>Weightage</TH>
+                            <TH className="text-right">Actions</TH>
+                        </tr>
+                    </THead>
+                    <TBody>
+                        {paginatedSkills.map((skill) => (
+                            <TR key={skill.id}>
+                                <TD>
+                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                                         <ListOrdered size={12} />
                                         #{skill.displayOrder}
                                     </span>
-
-                                    <div className="flex-1 min-w-0">
-                                        <h3 className="font-bold text-base dark:text-white">{skill.skillName}</h3>
-                                        {skill.description && (
-                                            <p className="text-sm text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                                                {skill.description}
-                                            </p>
-                                        )}
+                                </TD>
+                                <TD>
+                                    <div className="font-medium text-slate-900 dark:text-slate-100">{skill.skillName}</div>
+                                    {skill.description && (
+                                        <p className="mt-0.5 line-clamp-1 text-xs text-slate-400 dark:text-slate-500">
+                                            {skill.description}
+                                        </p>
+                                    )}
+                                </TD>
+                                <TD>
+                                    <span className="font-semibold text-slate-600 dark:text-slate-300">{skill.weightage}%</span>
+                                </TD>
+                                <TD className="text-right">
+                                    <div className="flex items-center justify-end gap-1">
+                                        <IconButton label="Edit skill" onClick={() => openEditModal(skill)}>
+                                            <Edit2 size={15} />
+                                        </IconButton>
+                                        <IconButton label="Delete skill" tone="danger" onClick={() => handleDeleteClick(skill)}>
+                                            <Trash2 size={15} />
+                                        </IconButton>
                                     </div>
-
-                                    <span className="shrink-0 text-sm font-semibold text-slate-600 dark:text-slate-300">
-                                        {skill.weightage}% weightage
-                                    </span>
-
-                                    <div className="flex gap-2 shrink-0 self-start sm:self-auto">
-                                        <button
-                                            onClick={() => openEditModal(skill)}
-                                            title="Edit"
-                                            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700 dark:text-slate-300"
-                                        >
-                                            <Edit2 size={16} />
-                                        </button>
-                                        <button
-                                            onClick={() => handleDeleteClick(skill)}
-                                            title="Delete"
-                                            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"
-                                        >
-                                            <Trash2 size={16} />
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
+                                </TD>
+                            </TR>
                         ))}
-                    </div>
-                )}
-            </div>
+                    </TBody>
+                </Table>
+                <TableLoadingOverlay show={loading} />
+            </TableContainer>
+
+            {!loading && sortedSkills.length === 0 && (
+                <EmptyState
+                    icon={Sparkles}
+                    title="No skills yet"
+                    description="Add a skill and assign it a weightage to build out this category."
+                />
+            )}
+
+            {sortedSkills.length > 0 && (
+                <Pagination page={page} pageSize={PAGE_SIZE} totalItems={sortedSkills.length} onPageChange={setPage} />
+            )}
 
             <AddPerformanceSkillModal
                 isOpen={isModalOpen}

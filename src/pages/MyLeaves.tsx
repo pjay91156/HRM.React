@@ -1,8 +1,27 @@
 import React, { useEffect, useState } from "react";
 import leaveRequestService from "../services/leaveRequestService";
-import { Eye } from "lucide-react";
+import { Eye, Filter, Inbox, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import Loader from "../components/common/Loader";
+import { formatDateDMY } from "../utils/datetime";
+import {
+  Button,
+  Card,
+  DatePicker,
+  EmptyState,
+  FormField,
+  IconButton,
+  PageHeader,
+  Pagination,
+  StatusBadge,
+  Table,
+  TableContainer,
+  TableLoadingOverlay,
+  TBody,
+  TD,
+  TH,
+  THead,
+  TR,
+} from "../components/ui";
 
 interface LeaveRequest {
   id: string;
@@ -11,27 +30,36 @@ interface LeaveRequest {
   toDate: string;
   totalDays: number;
   reason: string;
-  status: number; 
+  status: number;
   appliedOn: string;
 }
 
 // Status starts from 1 as requested
 const statusConfig = [
-  { label: "Pending", status: 1, color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-600" },
-  { label: "Approved", status: 2, color: "text-emerald-600", bg: "bg-emerald-50", border: "border-emerald-600" },
-  { label: "Rejected", status: 3, color: "text-red-600", bg: "bg-red-50", border: "border-red-600" },
-  { label: "Cancelled", status: 4, color: "text-slate-600 dark:text-slate-400", bg: "bg-slate-50 dark:bg-slate-950", border: "border-slate-600" },
+  { label: "Pending", status: 1, color: "text-amber-600", bg: "bg-amber-50 dark:bg-amber-500/10", border: "border-amber-600" },
+  { label: "Approved", status: 2, color: "text-emerald-600", bg: "bg-emerald-50 dark:bg-emerald-500/10", border: "border-emerald-600" },
+  { label: "Rejected", status: 3, color: "text-rose-600", bg: "bg-rose-50 dark:bg-rose-500/10", border: "border-rose-600" },
+  { label: "Cancelled", status: 4, color: "text-slate-600 dark:text-slate-400", bg: "bg-slate-50 dark:bg-slate-800", border: "border-slate-600" },
 ];
+
+const PAGE_SIZE = 10;
 
 const MyLeaves: React.FC = () => {
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
   const [selectedStatus, setSelectedStatus] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [fromDateFilter, setFromDateFilter] = useState("");
+  const [toDateFilter, setToDateFilter] = useState("");
   const navigate = useNavigate();
 
   useEffect(() => {
     fetchMyLeaves();
   }, []);
+
+  useEffect(() => {
+    setPage(1);
+  }, [selectedStatus, fromDateFilter, toDateFilter]);
 
   const fetchMyLeaves = async () => {
     setLoading(true);
@@ -43,91 +71,120 @@ const MyLeaves: React.FC = () => {
     }
   };
 
-  const filteredLeaves = selectedStatus === null 
-    ? leaves 
-    : leaves.filter((l) => l.status === selectedStatus);
+  // Show leaves that overlap the selected range (dates compared as yyyy-mm-dd strings)
+  const dateFilteredLeaves = leaves.filter((l) => {
+    if (fromDateFilter && l.toDate.slice(0, 10) < fromDateFilter) return false;
+    if (toDateFilter && l.fromDate.slice(0, 10) > toDateFilter) return false;
+    return true;
+  });
+
+  const filteredLeaves = selectedStatus === null
+    ? dateFilteredLeaves
+    : dateFilteredLeaves.filter((l) => l.status === selectedStatus);
+
+  const paginatedLeaves = filteredLeaves.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
-    <div className="p-8 max-w-[1400px] mx-auto bg-slate-50 dark:bg-slate-950 min-h-screen">
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">My Leaves</h1>
-          <p className="text-slate-500 dark:text-slate-400">Track and manage your leave requests</p>
-        </div>
-        <button onClick={() => navigate("/leave-request")} className="bg-[#6C63FF] hover:bg-[#5B52F5] text-white px-6 py-2 rounded-lg font-medium">
-          Apply Leave
-        </button>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="My Leaves"
+        description="Track and manage your leave requests"
+        actions={
+          <Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => navigate("/leave-request")}>
+            Apply Leave
+          </Button>
+        }
+      />
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-5 gap-4 mb-8">
-        <div 
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div
           onClick={() => setSelectedStatus(null)}
-          className={`p-5 rounded-xl border cursor-pointer transition-all ${selectedStatus === null ? "border-indigo-600 bg-white dark:bg-slate-900 shadow-md" : "border-transparent bg-indigo-50 dark:bg-indigo-500/10"}`}
+          className={`p-5 rounded-xl border cursor-pointer transition-all ${selectedStatus === null ? "border-primary-600 bg-white dark:bg-slate-900 shadow-sm" : "border-transparent bg-primary-50 dark:bg-primary-500/10"}`}
         >
-          <p className="text-sm text-indigo-600 font-medium">Total Requests</p>
-          <p className="text-2xl font-bold text-indigo-600 mt-1">{leaves.length}</p>
+          <p className="text-sm text-primary-600 dark:text-primary-400 font-medium">Total Requests</p>
+          <p className="text-2xl font-bold text-primary-600 dark:text-primary-400 mt-1">{dateFilteredLeaves.length}</p>
         </div>
 
         {statusConfig.map((item) => {
           const isSelected = selectedStatus === item.status;
           return (
-            <div 
+            <div
               key={item.status}
               onClick={() => setSelectedStatus(item.status)}
-              className={`p-5 rounded-xl border cursor-pointer transition-all ${isSelected ? `border-2 ${item.border} bg-white dark:bg-slate-900 shadow-md` : `border-transparent ${item.bg}`}`}
+              className={`p-5 rounded-xl border cursor-pointer transition-all ${isSelected ? `border-2 ${item.border} bg-white dark:bg-slate-900 shadow-sm` : `border-transparent ${item.bg}`}`}
             >
               <p className={`text-sm font-medium ${item.color}`}>{item.label}</p>
               <p className={`text-2xl font-bold mt-1 ${item.color}`}>
-                {leaves.filter(l => l.status === item.status).length}
+                {dateFilteredLeaves.filter(l => l.status === item.status).length}
               </p>
             </div>
           );
         })}
       </div>
 
+      {/* Filters */}
+      <Card title={<span className="flex items-center gap-2"><Filter size={15} /> Filters</span>}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <FormField label="From Date">
+            <DatePicker value={fromDateFilter} onChange={setFromDateFilter} max={toDateFilter || undefined} placeholder="dd/mm/yyyy" formatValue={(v) => formatDateDMY(v, "/")} clearable />
+          </FormField>
+          <FormField label="To Date">
+            <DatePicker value={toDateFilter} onChange={setToDateFilter} min={fromDateFilter || undefined} placeholder="dd/mm/yyyy" formatValue={(v) => formatDateDMY(v, "/")} clearable />
+          </FormField>
+        </div>
+      </Card>
+
       {/* Table Section */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-        <table className="w-full text-left">
-          <thead className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-700">
+      <TableContainer>
+        <Table>
+          <THead>
             <tr>
-              <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">Leave Type</th>
-              <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">From</th>
-              <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">To</th>
-              <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">Days</th>
-              <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">Status</th>
-              <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">Actions</th>
+              <TH>Leave Type</TH>
+              <TH>From</TH>
+              <TH>To</TH>
+              <TH>Days</TH>
+              <TH>Status</TH>
+              <TH>Actions</TH>
             </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={6} className="py-16">
-                  <Loader />
-                </td>
-              </tr>
-            ) : filteredLeaves.map((leave) => {
+          </THead>
+          <TBody>
+            {paginatedLeaves.map((leave) => {
               const config = statusConfig.find(c => c.status === leave.status);
               return (
-                <tr key={leave.id} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800">
-                  <td className="p-4 text-sm font-medium">{leave.leaveType}</td>
-                  <td className="p-4 text-sm text-slate-600 dark:text-slate-400">{new Date(leave.fromDate).toLocaleDateString()}</td>
-                  <td className="p-4 text-sm text-slate-600 dark:text-slate-400">{new Date(leave.toDate).toLocaleDateString()}</td>
-                  <td className="p-4 text-sm text-slate-600 dark:text-slate-400">{leave.totalDays}</td>
-                  <td className="p-4">
-                    <span className={`px-2 py-1 rounded text-xs font-bold ${config?.bg} ${config?.color}`}>
-                      {config?.label}
-                    </span>
-                  </td>
-                  <td className="p-4">
-                    <Eye size={18} className="text-slate-400 dark:text-slate-500 cursor-pointer hover:text-indigo-600" />
-                  </td>
-                </tr>
+                <TR key={leave.id}>
+                  <TD className="font-medium text-slate-900 dark:text-slate-100">{leave.leaveType}</TD>
+                  <TD>{formatDateDMY(leave.fromDate)}</TD>
+                  <TD>{formatDateDMY(leave.toDate)}</TD>
+                  <TD>{leave.totalDays}</TD>
+                  <TD>
+                    <StatusBadge status={config?.label ?? "Unknown"} />
+                  </TD>
+                  <TD>
+                    {/* TODO(design-pass): this view action has no onClick handler wired up in the original code - preserved as-is */}
+                    <IconButton label="View leave request" tone="primary">
+                      <Eye size={16} />
+                    </IconButton>
+                  </TD>
+                </TR>
               );
             })}
-          </tbody>
-        </table>
-      </div>
+          </TBody>
+        </Table>
+        <TableLoadingOverlay show={loading} />
+      </TableContainer>
+
+      {!loading && filteredLeaves.length === 0 && (
+        <EmptyState
+          icon={Inbox}
+          title="No leave requests found"
+          description="Try adjusting your filters or apply for a new leave."
+        />
+      )}
+
+      {filteredLeaves.length > 0 && (
+        <Pagination page={page} pageSize={PAGE_SIZE} totalItems={filteredLeaves.length} onPageChange={setPage} />
+      )}
     </div>
   );
 };

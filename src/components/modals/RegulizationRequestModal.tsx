@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { X, Trash2, CalendarDays, Plus } from "lucide-react";
-import { type AttendanceSessionsResponse, type SessionChange, type RegularizationRequest } from "../../models/RegularizeAttendance";
+import { Trash2, CalendarDays, Plus } from "lucide-react";
+import { type AttendanceSessionsResponse, type SessionChange } from "../../models/RegularizeAttendance";
 import { submitRegularizationRequest } from "../../services/regularizeAttendanceService";
+import { Modal, Button, FormField, Input, Textarea, Card, IconButton } from "../ui";
 
 interface AttendanceRegularizationModalProps {
     isOpen: boolean;
@@ -392,116 +393,111 @@ export default function AttendanceRegularizationModal({
         }, 0);
 
     }, [sessions]);
-    if (!isOpen) return null;
-
-
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-            <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden border border-slate-100 dark:border-slate-800">
+        <Modal
+            isOpen={isOpen}
+            onClose={onClose}
+            title="Attendance Regularization"
+            size="xl"
+            footer={
+                <>
+                    <Button variant="secondary" onClick={onClose}>Cancel</Button>
+                    <Button variant="primary" onClick={handleSubmit}>Submit Request</Button>
+                </>
+            }
+        >
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-primary-50 dark:bg-primary-500/10 px-3 py-1 text-primary-600 dark:text-primary-400">
+                <CalendarDays size={16} />
+                <span className="text-xs font-bold uppercase tracking-wider">{attendanceDate}</span>
+            </div>
 
-                {/* Header */}
-                <div className="flex-shrink-0 px-8 py-6 flex items-center justify-between bg-slate-50 dark:bg-slate-950 border-b border-slate-100 dark:border-slate-800">
-                    <div>
-                        <div className="flex items-center gap-2 text-blue-600 bg-blue-100 px-3 py-1 rounded-md w-fit mb-2">
-                            <CalendarDays size={16} />
-                            <span className="text-xs font-bold uppercase tracking-wider">{attendanceDate}</span>
-                        </div>
-                        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Attendance Regularization</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+
+                {/* Left Column: Sessions */}
+                <div className="flex flex-col gap-4">
+                    <div className="flex items-center justify-between">
+                        <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Attendance Sessions</h3>
+                        <Button variant="outline" size="sm" leftIcon={<Plus size={16} />} onClick={handleAddSession}>
+                            Add Session
+                        </Button>
                     </div>
-                    <button onClick={onClose} className="p-2 hover:bg-slate-200 rounded-lg transition-colors text-slate-500 dark:text-slate-400">
-                        <X size={20} />
-                    </button>
-                </div>
 
-                {/* Scrollable Content Area */}
-                <div className="flex-1 overflow-y-auto p-8">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-
-                        {/* Left Column: Sessions */}
-                        <div className="flex flex-col gap-4">
-                            <div className="flex items-center justify-between">
-                                <h3 className="font-semibold text-slate-900 dark:text-slate-100">Attendance Sessions</h3>
-                                <button onClick={handleAddSession} className="flex items-center gap-1 text-sm text-blue-600 font-medium hover:underline">
-                                    <Plus size={16} /> Add Session
-                                </button>
-                            </div>
-
-                            <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2">
-                                {sessions.map((session, index) => (
-                                    <div key={session.sessionId} className="flex items-center gap-3 border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-white dark:bg-slate-900 shadow-sm">
-                                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 w-5">#{index + 1}</span>
-                                        <input type="time" value={session.checkIn} onChange={(e) =>
-                                            handleTimeChange(
-                                                session.sessionId,
-                                                "checkIn",
-                                                e.target.value
-                                            )
-                                        } className="w-full text-sm border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2" />
-                                        <span className="text-slate-400 dark:text-slate-500 text-sm">to</span>
-                                        <input type="time" value={session.checkOut} onChange={(e) =>
-                                            handleTimeChange(
-                                                session.sessionId,
-                                                "checkOut",
-                                                e.target.value
-                                            )
-                                        } className="w-full text-sm border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2" />
-                                        <span className="text-sm font-semibold text-slate-700 dark:text-slate-300 min-w-[50px] text-right">{formatWorkingHours(session.workingHours)}</span>
-                                        <button onClick={() => handleDeleteSession(session.sessionId)} className="text-slate-400 dark:text-slate-500 hover:text-red-600 transition"><Trash2 size={18} /></button>
-                                    </div>
-                                ))}
-                            </div>
-                            {validationError && (
-                                <div className="mt-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-600">
-                                    {validationError}
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Right Column: Reason + Summary */}
-                        <div className="space-y-6">
-                            <div>
-                                <label className="block text-sm font-semibold text-slate-900 dark:text-slate-100 mb-2">Reason for Regularization</label>
-                                <textarea value={reason}
-                                    onChange={(e) => {
-                                        setReason(e.target.value);
-                                        if (e.target.value.trim()) setReasonError("");
-                                    }}
-                                    className={`w-full h-32 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm resize-none ${reasonError ? "border-red-500" : "border-slate-200 dark:border-slate-700"}`}
-                                    placeholder="Explain why you are requesting this change..."
-                                    maxLength={500}
+                    <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2">
+                        {sessions.map((session, index) => (
+                            <div key={session.sessionId} className="flex items-center gap-3 border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-white dark:bg-slate-900 shadow-sm">
+                                <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 w-5">#{index + 1}</span>
+                                <Input
+                                    type="time"
+                                    value={session.checkIn}
+                                    onChange={(e) =>
+                                        handleTimeChange(
+                                            session.sessionId,
+                                            "checkIn",
+                                            e.target.value
+                                        )
+                                    }
                                 />
-                                {reasonError && (
-                                    <p className="text-red-500 text-sm mt-1">{reasonError}</p>
-                                )}
-                                {noChangesError && (
-                                    <p className="text-red-500 text-sm mt-1">{noChangesError}</p>
-                                )}
-                                {submitError && (
-                                    <p className="text-red-500 text-sm mt-1">{submitError}</p>
-                                )}
+                                <span className="text-slate-400 dark:text-slate-500 text-sm">to</span>
+                                <Input
+                                    type="time"
+                                    value={session.checkOut}
+                                    onChange={(e) =>
+                                        handleTimeChange(
+                                            session.sessionId,
+                                            "checkOut",
+                                            e.target.value
+                                        )
+                                    }
+                                />
+                                <span className="text-sm font-semibold text-slate-700 dark:text-slate-300 min-w-[50px] text-right">{formatWorkingHours(session.workingHours)}</span>
+                                <IconButton label="Delete session" tone="danger" onClick={() => handleDeleteSession(session.sessionId)}>
+                                    <Trash2 size={18} />
+                                </IconButton>
                             </div>
-
-                            <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-5 bg-white dark:bg-slate-900 shadow-sm">
-                                <div className="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-800">
-                                    <span className="text-sm text-slate-500 dark:text-slate-400">Current Total</span>
-                                    <span className="font-bold text-slate-900 dark:text-slate-100">{formatWorkingHours(attendanceData?.totalWorkingHours)}</span>
-                                </div>
-                                <div className="flex justify-between items-center py-2">
-                                    <span className="text-sm text-emerald-700 font-semibold">After Approval</span>
-                                    <span className="font-bold text-emerald-700"> {formatWorkingHours(afterApprovalHours)}</span>
-                                </div>
-                            </div>
-                        </div>
+                        ))}
                     </div>
+                    {validationError && (
+                        <div className="mt-1 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 px-3 py-2 text-sm text-rose-600 dark:text-rose-400">
+                            {validationError}
+                        </div>
+                    )}
                 </div>
 
-                {/* Footer */}
-                <div className="flex-shrink-0 border-t border-slate-200 dark:border-slate-700 p-6 flex justify-end gap-3 bg-slate-50 dark:bg-slate-950">
-                    <button onClick={onClose} className="px-6 py-2 text-sm font-medium border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-100 transition">Cancel</button>
-                    <button onClick={handleSubmit } className="px-6 py-2 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">Submit Request</button>
+                {/* Right Column: Reason + Summary */}
+                <div className="space-y-6">
+                    <FormField label="Reason for Regularization" required error={reasonError}>
+                        <Textarea
+                            value={reason}
+                            onChange={(e) => {
+                                setReason(e.target.value);
+                                if (e.target.value.trim()) setReasonError("");
+                            }}
+                            error={!!reasonError}
+                            rows={5}
+                            placeholder="Explain why you are requesting this change..."
+                            maxLength={500}
+                        />
+                        {noChangesError && (
+                            <p className="text-xs text-rose-500">{noChangesError}</p>
+                        )}
+                        {submitError && (
+                            <p className="text-xs text-rose-500">{submitError}</p>
+                        )}
+                    </FormField>
+
+                    <Card padding="sm" bodyClassName="space-y-2">
+                        <div className="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-800">
+                            <span className="text-sm text-slate-500 dark:text-slate-400">Current Total</span>
+                            <span className="font-bold text-slate-900 dark:text-slate-100">{formatWorkingHours(attendanceData?.totalWorkingHours)}</span>
+                        </div>
+                        <div className="flex justify-between items-center py-2">
+                            <span className="text-sm text-emerald-700 dark:text-emerald-400 font-semibold">After Approval</span>
+                            <span className="font-bold text-emerald-700 dark:text-emerald-400"> {formatWorkingHours(afterApprovalHours)}</span>
+                        </div>
+                    </Card>
                 </div>
             </div>
-        </div>
+        </Modal>
     );
 }

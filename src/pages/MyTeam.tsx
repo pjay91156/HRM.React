@@ -3,6 +3,7 @@ import { Mail, Briefcase, AlertCircle, ChevronDown, ChevronUp, Users } from 'luc
 import employeeService from '../services/employeeService';
 import Loader from '../components/common/Loader';
 import { getMediaUrl } from '../utils/media';
+import { PageHeader, EmptyState } from '../components/ui';
 
 interface EmployeeNodeData {
     id: string;
@@ -50,11 +51,11 @@ const EmployeeCardNode: React.FC<NodeProps> = ({ employee }) => {
             {/* CARD */}
             <div
                 onClick={() => hasChildren && setIsCollapsed(!isCollapsed)}
-                className={`group relative w-52 rounded-2xl border bg-white dark:bg-slate-900 p-3 shadow-sm transition-all z-10 ${
+                className={`group relative w-52 rounded-xl border bg-white dark:bg-slate-900 p-3 shadow-sm transition-all z-10 ${
                     hasChildren ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-lg' : 'hover:shadow-md'
-                } ${employee.isSelf ? 'border-indigo-300 ring-4 ring-indigo-50' : 'border-slate-200 dark:border-slate-700'}`}
+                } ${employee.isSelf ? 'border-primary-300 ring-4 ring-primary-50' : 'border-slate-200 dark:border-slate-700'}`}
             >
-                <span className={`absolute inset-x-0 top-0 h-1.5 rounded-t-2xl ${style.accent}`} />
+                <span className={`absolute inset-x-0 top-0 h-1.5 rounded-t-xl ${style.accent}`} />
 
                 <div className="flex items-start gap-2.5">
                     {pictureSrc ? (
@@ -86,7 +87,7 @@ const EmployeeCardNode: React.FC<NodeProps> = ({ employee }) => {
                             )}
                         </div>
                         {employee.isSelf && (
-                            <span className="mt-0.5 inline-block rounded-full bg-indigo-50 dark:bg-indigo-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-indigo-600">
+                            <span className="mt-0.5 inline-block rounded-full bg-primary-50 dark:bg-primary-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-primary-600">
                                 You
                             </span>
                         )}
@@ -151,27 +152,28 @@ export default function MyTeam() {
 
     if (loading) return <div className="flex justify-center p-20"><Loader /></div>;
 
-    return (
-        <div className="space-y-6 max-w-[1600px] mx-auto">
-            {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">My Team</h1>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">View your reporting hierarchy and team details</p>
-                </div>
-
-                {teamData && (
-                    <div className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm text-slate-600 dark:text-slate-400 shadow-sm">
-                        <div className="rounded-lg bg-indigo-50 dark:bg-indigo-500/10 p-2 text-indigo-600">
-                            <Users size={18} />
-                        </div>
-                        <div>
-                            <div className="text-lg font-bold leading-none text-slate-900 dark:text-slate-100">{totalMembers}</div>
-                            <div className="text-xs text-slate-400 dark:text-slate-500">Team member{totalMembers === 1 ? '' : 's'}</div>
-                        </div>
-                    </div>
-                )}
+    // MyTeam renders a hierarchical org-chart tree (getMyTeamHierarchy returns one nested
+    // root node, not a flat list), so a Table/Card-grid restructure or list pagination
+    // wouldn't fit — there's no flat "list of members" to paginate here.
+    const statPill = teamData ? (
+        <div className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm text-slate-600 dark:text-slate-400 shadow-sm">
+            <div className="rounded-lg bg-primary-50 dark:bg-primary-500/10 p-2 text-primary-600">
+                <Users size={18} />
             </div>
+            <div>
+                <div className="text-lg font-bold leading-none text-slate-900 dark:text-slate-100">{totalMembers}</div>
+                <div className="text-xs text-slate-400 dark:text-slate-500">Team member{totalMembers === 1 ? '' : 's'}</div>
+            </div>
+        </div>
+    ) : undefined;
+
+    return (
+        <div className="space-y-6">
+            <PageHeader
+                title="My Team"
+                description="View your reporting hierarchy and team details"
+                actions={statPill}
+            />
 
             {teamData ? (
                 <div className="w-full overflow-x-auto pb-4">
@@ -180,10 +182,10 @@ export default function MyTeam() {
                     </div>
                 </div>
             ) : (
-                <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-20 text-center text-slate-500 dark:text-slate-400">
-                    <AlertCircle size={28} className="text-rose-400" />
-                    {error || 'Unable to load your team.'}
-                </div>
+                <EmptyState
+                    icon={AlertCircle}
+                    title={error || 'Unable to load your team.'}
+                />
             )}
         </div>
     );

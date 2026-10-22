@@ -11,7 +11,24 @@ import floorService from '../services/floorService';
 import { type Floor, type FloorFormData } from "../models/Floor";
 import AddFloorModal from '../components/modals/AddFloorModal';
 import DeleteFloorModal from '../components/modals/DeleteFloorModal';
-import Loader from "../components/common/Loader";
+import {
+    Button,
+    IconButton,
+    Input,
+    PageHeader,
+    EmptyState,
+    TableContainer,
+    Table,
+    THead,
+    TH,
+    TBody,
+    TR,
+    TD,
+    TableLoadingOverlay,
+    Pagination,
+} from "../components/ui";
+
+const PAGE_SIZE = 10;
 
 const FloorsTable: React.FC = () => {
     const [floors, setFloors] = useState<Floor[]>([]);
@@ -19,6 +36,7 @@ const FloorsTable: React.FC = () => {
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [page, setPage] = useState(1);
 
     const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
     const [editingFloor, setEditingFloor] = useState<Floor | null>(null);
@@ -29,6 +47,10 @@ const FloorsTable: React.FC = () => {
     useEffect(() => {
         loadFloors();
     }, []);
+
+    useEffect(() => {
+        setPage(1);
+    }, [searchQuery]);
 
     const loadFloors = async () => {
         try {
@@ -45,6 +67,8 @@ const FloorsTable: React.FC = () => {
     const filteredFloors = floors.filter(floor =>
         floor.name?.toLowerCase().includes(searchQuery.toLowerCase())
     );
+
+    const paginatedFloors = filteredFloors.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
     const usedFloorNames = useMemo(
         () =>
@@ -111,97 +135,73 @@ const FloorsTable: React.FC = () => {
     };
 
     return (
-        <div className="space-y-6 max-w-[1600px] mx-auto">
-            {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Floors</h1>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Manage the office floors available for meeting room bookings</p>
-                </div>
-                <button
-                    className="inline-flex items-center justify-center gap-2 bg-[#6C63FF] hover:bg-[#5B52F5] text-white text-sm font-medium px-4 py-2.5 rounded-xl transition-colors duration-150 shadow-sm"
-                    onClick={openAddModal}
-                >
-                    <Plus size={16} />
-                    Add Floor
-                </button>
-            </div>
+        <div className="space-y-6">
+            <PageHeader
+                title="Floors"
+                description="Manage the office floors available for meeting room bookings"
+                actions={
+                    <Button variant="primary" leftIcon={<Plus size={16} />} onClick={openAddModal}>
+                        Add Floor
+                    </Button>
+                }
+            />
 
             {/* SEARCH */}
-            <div className="flex items-center bg-white dark:bg-slate-900 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-all duration-150">
-                <Search size={18} className="text-slate-400 dark:text-slate-500 mr-2.5 flex-shrink-0" />
-                <input
+            <div className="sm:max-w-sm">
+                <Input
+                    leftIcon={<Search size={16} />}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search floors..."
-                    className="w-full bg-transparent outline-none text-slate-600 dark:text-slate-400 placeholder-slate-400 dark:placeholder-slate-500 text-sm"
                 />
             </div>
 
-            {/* TABLE CONTAINER */}
-            <div className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden shadow-sm">
+            <TableContainer>
+                <Table>
+                    <THead>
+                        <tr>
+                            <TH>Floor Name</TH>
+                            <TH>Description</TH>
+                            <TH className="text-right">Actions</TH>
+                        </tr>
+                    </THead>
+                    <TBody>
+                        {paginatedFloors.map(floor => (
+                            <TR key={floor.id}>
+                                <TD>
+                                    <div className="font-medium text-slate-900 dark:text-slate-100 text-sm">{floor.name}</div>
+                                </TD>
+                                <TD>
+                                    <div className="text-sm text-slate-500 dark:text-slate-400">{floor.description || "—"}</div>
+                                </TD>
+                                <TD className="text-right">
+                                    <div className="flex items-center justify-end gap-1">
+                                        <IconButton label="Edit floor" onClick={() => openEditModal(floor)}>
+                                            <Edit2 size={15} />
+                                        </IconButton>
+                                        <IconButton label="Delete floor" tone="danger" onClick={() => handleDeleteClick(floor)}>
+                                            <Trash2 size={15} />
+                                        </IconButton>
+                                    </div>
+                                </TD>
+                            </TR>
+                        ))}
+                    </TBody>
+                </Table>
+                <TableLoadingOverlay show={loading} />
+            </TableContainer>
 
-                {loading && (
-                    <div className="absolute inset-x-0 bottom-0 top-[45px] z-40 bg-white/60 dark:bg-slate-900/60 backdrop-blur-[1px] transition-all">
-                        <Loader />
-                    </div>
-                )}
+            {!loading && filteredFloors.length === 0 && (
+                <EmptyState
+                    icon={Layers3}
+                    title="No floors found"
+                    description="Try adjusting your search terms, or add a new floor to get started."
+                />
+            )}
 
-                <div className="overflow-x-auto max-h-[65vh] overflow-y-auto">
-                    <table className="w-full text-left border-collapse">
-                        <thead>
-                            <tr className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                                <th className="sticky top-0 z-30 py-3.5 px-6 font-semibold bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-700">Floor Name</th>
-                                <th className="sticky top-0 z-30 py-3.5 px-6 font-semibold bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-700">Description</th>
-                                <th className="sticky top-0 z-30 py-3.5 px-6 font-semibold text-right bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-700">Actions</th>
-                            </tr>
-                        </thead>
-
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {filteredFloors.map(floor => (
-                                <tr key={floor.id} className="group hover:bg-slate-50/70 transition-colors duration-150">
-                                    <td className="py-4 px-6">
-                                        <div className="font-medium text-slate-900 dark:text-slate-100 text-sm">{floor.name}</div>
-                                    </td>
-                                    <td className="py-4 px-6">
-                                        <div className="text-sm text-slate-500 dark:text-slate-400">{floor.description || "—"}</div>
-                                    </td>
-
-                                    <td className="py-4 px-6 text-right">
-                                        <div className="flex items-center justify-end gap-1.5">
-                                            <button
-                                                className="text-slate-400 dark:text-slate-500 hover:text-[#6C63FF] p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors duration-150"
-                                                onClick={() => openEditModal(floor)}
-                                            >
-                                                <Edit2 size={15} />
-                                            </button>
-                                            <button
-                                                className="text-slate-400 dark:text-slate-500 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors duration-150"
-                                                onClick={() => handleDeleteClick(floor)}
-                                            >
-                                                <Trash2 size={15} />
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-
-                {/* EMPTY STATE */}
-                {!loading && filteredFloors.length === 0 && (
-                    <div className="p-16 text-center">
-                        <div className="inline-flex p-3 bg-slate-50 dark:bg-slate-950 text-slate-400 dark:text-slate-500 rounded-full mb-3">
-                            <Layers3 size={24} />
-                        </div>
-                        <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100">No floors found</h3>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-xs mx-auto">
-                            Try adjusting your search terms, or add a new floor to get started.
-                        </p>
-                    </div>
-                )}
-            </div>
+            {filteredFloors.length > 0 && (
+                <Pagination page={page} pageSize={PAGE_SIZE} totalItems={filteredFloors.length} onPageChange={setPage} />
+            )}
 
             <AddFloorModal
                 isOpen={isModalOpen}

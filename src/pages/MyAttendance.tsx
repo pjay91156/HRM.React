@@ -10,7 +10,21 @@ import {
 import { checkIn, checkOut } from "../services/attendanceService";
 import { type AttendanceSummaryResponse, type TodayAttendanceResponse, type WeeklyAttendanceSummaryResponse } from "../models/Attendance";
 import { getAttendanceSummary, getTodayAttendance, getWeeklySummary } from "../services/attendanceService";
+import holidayService from "../services/holidayService";
+import { type HolidayResponse } from "../models/Holiday";
 import Loader from "../components/common/Loader";
+import {
+    PageHeader,
+    Card,
+    Button,
+    StatusBadge,
+    Table,
+    THead,
+    TH,
+    TBody,
+    TR,
+    TD,
+} from "../components/ui";
 
 
 const MyAttendance: React.FC = () => {
@@ -104,6 +118,21 @@ const MyAttendance: React.FC = () => {
         setAttendance(data);
     };
 
+    // Holidays for the year(s) covered by the weekly summary (a week can span two years)
+    const [holidays, setHolidays] = useState<HolidayResponse[]>([]);
+    const weekYears = Array.from(new Set(weeklySummary?.days.map((d) => d.date.slice(0, 4)) ?? [])).join(",");
+
+    useEffect(() => {
+        if (!weekYears) return;
+        Promise.all(weekYears.split(",").map((y) => holidayService.getHolidays({ year: Number(y) })))
+            .then((responses) => setHolidays(responses.flatMap((r) => r.data ?? [])))
+            .catch((error) => console.error(error));
+    }, [weekYears]);
+
+    const holidayByDate = new Map(
+        holidays.filter((h) => h.isActive).map((h) => [h.holidayDate.slice(0, 10), h] as const)
+    );
+
     const firstCheckIn = attendance?.firstCheckIn ?? null;
 
 
@@ -179,7 +208,7 @@ const MyAttendance: React.FC = () => {
 
 
     return (
-        <div className="relative space-y-6 w-full max-w-7xl mx-auto">
+        <div className="relative space-y-6">
 
             {loading && (
                 <div className="fixed inset-0 z-50 bg-white/50 dark:bg-slate-950/60 backdrop-blur-[1px] flex items-center justify-center">
@@ -187,95 +216,72 @@ const MyAttendance: React.FC = () => {
                 </div>
             )}
 
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-8">
+            <PageHeader
+                title="My Attendance"
+                description="Track your daily attendance sessions"
+                actions={
+                    <div className="relative">
+                        <button
+                            type="button"
+                            onClick={openDatePicker}
+                            className="flex items-center gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-3 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-all w-full lg:w-auto"
+                        >
+                            <CalendarDays size={20} className="text-primary-600 dark:text-primary-400" />
 
-                <div>
-                    <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">
-                        My Attendance
-                    </h1>
+                            <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                {new Date(selectedDate).toLocaleDateString(
+                                    "en-US",
+                                    {
+                                        weekday: "long",
+                                        day: "numeric",
+                                        month: "long",
+                                        year: "numeric"
+                                    }
+                                )}
+                            </span>
+                        </button>
 
-                    <p className="text-gray-500 dark:text-slate-400 mt-1">
-                        Track your daily attendance sessions
-                    </p>
-                </div>
-
-                <div className="relative">
-                    <button
-                        type="button"
-                        onClick={openDatePicker}
-                        className="
-                            flex
-                            items-center
-                            gap-3
-                            bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl
-                            px-5
-                            py-3
-                            shadow-md
-                            hover:bg-white-200
-                            transition-all
-                            w-full
-                            lg:w-auto
-                        "
-                    >
-                        <CalendarDays
-                            size={20}
-                            className="text-blue-600"
+                        <input
+                            ref={dateInputRef}
+                            type="date"
+                            value={selectedDate}
+                            onChange={(e) =>
+                                setSelectedDate(e.target.value)
+                            }
+                            className="absolute opacity-0 pointer-events-none"
                         />
+                    </div>
+                }
+            />
 
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {new Date(selectedDate).toLocaleDateString(
-                                "en-US",
-                                {
-                                    weekday: "long",
-                                    day: "numeric",
-                                    month: "long",
-                                    year: "numeric"
-                                }
-                            )}
-                        </span>
-                    </button>
-
-                    <input
-                        ref={dateInputRef}
-                        type="date"
-                        value={selectedDate}
-                        onChange={(e) =>
-                            setSelectedDate(e.target.value)
-                        }
-                        className="absolute opacity-0 pointer-events-none"
-                    />
-                </div>
-
-            </div>
-            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-8">
-
+            <Card>
                 <div className="grid grid-cols-1 md:grid-cols-3">
 
                     {/* First Check In */}
 
-                    <div className="flex items-center gap-5 md:border-r border-gray-200 dark:border-slate-700">
+                    <div className="flex items-center gap-5 md:border-r border-slate-200 dark:border-slate-700">
 
-                        <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center">
+                        <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-500/10 flex items-center justify-center">
 
-                            <LogIn className="w-8 h-8 text-green-600" />
+                            <LogIn className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
 
                         </div>
 
                         <div>
 
-                            <p className="text-gray-700 dark:text-slate-300 font-semibold">
+                            <p className="text-slate-700 dark:text-slate-300 font-semibold">
 
                                 First Check In
 
                             </p>
 
-                            <h2 className="text-4xl font-bold text-green-600 mt-1">
+                            <h2 className="text-4xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
 
                                 {formatTime(firstCheckIn)}
 
                             </h2>
 
-                            <p className="text-gray-500 dark:text-slate-400 mt-1">
+                            <p className="text-slate-500 dark:text-slate-400 mt-1">
 
                                 {dateLabel}
 
@@ -287,29 +293,29 @@ const MyAttendance: React.FC = () => {
 
                     {/* Last Check Out */}
 
-                    <div className="flex items-center gap-5 md:px-8 md:border-r border-gray-200 dark:border-slate-700">
+                    <div className="flex items-center gap-5 md:px-8 md:border-r border-slate-200 dark:border-slate-700">
 
-                        <div className="w-16 h-16 rounded-full bg-orange-100 flex items-center justify-center">
+                        <div className="w-16 h-16 rounded-full bg-amber-100 dark:bg-amber-500/10 flex items-center justify-center">
 
-                            <LogOut className="w-8 h-8 text-orange-500" />
+                            <LogOut className="w-8 h-8 text-amber-600 dark:text-amber-400" />
 
                         </div>
 
                         <div>
 
-                            <p className="text-gray-700 dark:text-slate-300 font-semibold">
+                            <p className="text-slate-700 dark:text-slate-300 font-semibold">
 
                                 Last Check Out
 
                             </p>
 
-                            <h2 className="text-4xl font-bold text-orange-500 mt-1">
+                            <h2 className="text-4xl font-bold text-amber-600 dark:text-amber-400 mt-1">
 
                                 {formatTime(lastCheckOut)}
 
                             </h2>
 
-                            <p className="text-gray-500 dark:text-slate-400 mt-1">
+                            <p className="text-slate-500 dark:text-slate-400 mt-1">
 
                                 {dateLabel}
 
@@ -323,27 +329,27 @@ const MyAttendance: React.FC = () => {
 
                     <div className="flex items-center gap-5 md:px-8">
 
-                        <div className="w-16 h-16 rounded-full bg-indigo-100 flex items-center justify-center">
+                        <div className="w-16 h-16 rounded-full bg-primary-100 dark:bg-primary-500/10 flex items-center justify-center">
 
-                            <Clock3 className="w-8 h-8 text-indigo-600" />
+                            <Clock3 className="w-8 h-8 text-primary-600 dark:text-primary-400" />
 
                         </div>
 
                         <div>
 
-                            <p className="text-gray-700 dark:text-slate-300 font-semibold">
+                            <p className="text-slate-700 dark:text-slate-300 font-semibold">
 
                                 Total Working Hours
 
                             </p>
 
-                            <h2 className="text-4xl font-bold text-indigo-600 mt-1">
+                            <h2 className="text-4xl font-bold text-primary-600 dark:text-primary-400 mt-1">
 
                                 {formatWorkingHours(attendance?.totalWorkingHours)}
 
                             </h2>
 
-                            <p className="text-gray-500 dark:text-slate-400 mt-1">
+                            <p className="text-slate-500 dark:text-slate-400 mt-1">
 
                                 {dateLabel}
 
@@ -355,245 +361,124 @@ const MyAttendance: React.FC = () => {
 
                 </div>
 
-            </div>
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-sm overflow-hidden">
+            </Card>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-                <div className="grid grid-cols-1 lg:grid-cols-2">
+                {/* Check In Section */}
 
-                    {/* Check In Section */}
+                <Card title="Check In" description="Start your work by checking in">
+                    <Button
+                        variant="primary"
+                        fullWidth
+                        className="h-12"
+                        leftIcon={<LogIn size={18} />}
+                        disabled={!canCheckIn}
+                        onClick={handleCheckIn}
+                    >
+                        Check In Now
+                    </Button>
 
-                    <div className="p-6 md:p-8">
-
-                        <div className="max-w-sm mx-auto">
-
-                            <h3 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
-                                Check In
-                            </h3>
-
-                            <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
-                                Start your work by checking in
-                            </p>
-
-                            <button
-                                onClick={handleCheckIn}
-                                disabled={!canCheckIn}
-                                className={`
-                        mt-6
-                        h-12
-                        w-full
-                        rounded-xl
-                        font-semibold
-                        flex
-                        items-center
-                        justify-center
-                        gap-2
-                        transition-all
-
-                        ${canCheckIn
-                                        ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white hover:shadow-lg"
-                                        : "bg-slate-200 text-slate-400 dark:text-slate-500 cursor-not-allowed"
-                                    }
-                    `}
-                            >
-                                <LogIn size={18} />
-                                Check In Now
-                            </button>
-
-                            <div className="flex items-start gap-2 mt-5 text-sm text-slate-500 dark:text-slate-400">
-                                <Info
-                                    size={16}
-                                    className="mt-0.5 flex-shrink-0"
-                                />
-                                <span>
-                                    {isToday && attendanceHistory?.isOnLeave
-                                        ? "You're on approved leave today. Check-in is not allowed."
-                                        : isToday
-                                            ? "You can check in multiple times in a day"
-                                            : "Check-in is only available for today's date"}
-                                </span>
-                            </div>
-
-                        </div>
-
+                    <div className="flex items-start gap-2 mt-5 text-sm text-slate-500 dark:text-slate-400">
+                        <Info
+                            size={16}
+                            className="mt-0.5 flex-shrink-0"
+                        />
+                        <span>
+                            {isToday && attendanceHistory?.isOnLeave
+                                ? "You're on approved leave today. Check-in is not allowed."
+                                : isToday
+                                    ? "You can check in multiple times in a day"
+                                    : "Check-in is only available for today's date"}
+                        </span>
                     </div>
+                </Card>
 
-                    {/* Check Out Section */}
+                {/* Check Out Section */}
 
-                    <div className="p-6 md:p-8 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-700">
+                <Card title="Check Out" description="End your work session by checking out">
+                    <Button
+                        variant="outline"
+                        fullWidth
+                        className="h-12"
+                        leftIcon={<LogOut size={18} />}
+                        disabled={!canCheckOut}
+                        onClick={handleCheckOut}
+                    >
+                        Check Out Now
+                    </Button>
 
-                        <div className="max-w-sm mx-auto">
-
-                            <h3 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
-                                Check Out
-                            </h3>
-
-                            <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
-                                End your work session by checking out
-                            </p>
-
-                            <button
-                                onClick={handleCheckOut}
-                                disabled={!canCheckOut}
-                                className={`
-                        mt-6
-                        h-12
-                        w-full
-                        rounded-xl
-                        font-semibold
-                        flex
-                        items-center
-                        justify-center
-                        gap-2
-                        transition-all
-
-                        ${canCheckOut
-                                        ? "border-2 border-indigo-500 text-indigo-600 bg-white dark:bg-slate-900 hover:bg-indigo-50"
-                                        : "bg-slate-200 text-slate-400 dark:text-slate-500 cursor-not-allowed border border-slate-200 dark:border-slate-700"
-                                    }
-                    `}
-                            >
-                                <LogOut size={18} />
-                                Check Out Now
-                            </button>
-
-                            <div className="flex items-start gap-2 mt-5 text-sm text-slate-500 dark:text-slate-400">
-                                <Info
-                                    size={16}
-                                    className="mt-0.5 flex-shrink-0"
-                                />
-                                <span>
-                                    {isToday && attendanceHistory?.isOnLeave
-                                        ? "You're on approved leave today. Check-out is not allowed."
-                                        : isToday
-                                            ? "You can check out multiple times in a day"
-                                            : "Check-out is only available for today's date"}
-                                </span>
-                            </div>
-
-                        </div>
-
+                    <div className="flex items-start gap-2 mt-5 text-sm text-slate-500 dark:text-slate-400">
+                        <Info
+                            size={16}
+                            className="mt-0.5 flex-shrink-0"
+                        />
+                        <span>
+                            {isToday && attendanceHistory?.isOnLeave
+                                ? "You're on approved leave today. Check-out is not allowed."
+                                : isToday
+                                    ? "You can check out multiple times in a day"
+                                    : "Check-out is only available for today's date"}
+                        </span>
                     </div>
-
-                </div>
-
+                </Card>
             </div>
             {/* Today's Check In/Out Activity */}
 
-            <div className="mt-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 overflow-hidden">
-
-                <div className="px-6 py-5 border-b border-gray-100 dark:border-slate-800">
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-slate-200">
-                        {isToday ? "Today's" : dateLabel} Check In/Out Activity
-                    </h2>
-                </div>
-
-                <div className="overflow-x-auto">
-
-                    <table className="min-w-full">
-
-                        <thead className="bg-gray-50 dark:bg-slate-950">
-
+            <Card
+                title={`${isToday ? "Today's" : dateLabel} Check In/Out Activity`}
+                padding="none"
+            >
+                <div className="relative overflow-x-auto">
+                    <Table>
+                        <THead>
                             <tr>
-
-                                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700 dark:text-slate-300">
-                                    Session
-                                </th>
-
-                                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700 dark:text-slate-300">
-                                    Check In
-                                </th>
-
-                                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700 dark:text-slate-300">
-                                    Check Out
-                                </th>
-
-                                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700 dark:text-slate-300">
-                                    Working Hours
-                                </th>
-
-                                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700 dark:text-slate-300">
-                                    Status
-                                </th>
-
+                                <TH>Session</TH>
+                                <TH>Check In</TH>
+                                <TH>Check Out</TH>
+                                <TH>Working Hours</TH>
+                                <TH>Status</TH>
                             </tr>
-
-                        </thead>
-
-                        <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
-
+                        </THead>
+                        <TBody>
                             {attendanceHistory?.sessions.length ? (
-
                                 attendanceHistory.sessions.map((session) => (
-
-                                    <tr
-                                        key={session.id}
-                                        className="hover:bg-gray-50 dark:hover:bg-slate-800 transition"
-                                    >
-
-                                        <td className="px-6 py-5 font-semibold text-gray-700 dark:text-slate-300">
+                                    <TR key={session.id}>
+                                        <TD className="font-semibold text-slate-900 dark:text-slate-100">
                                             #{session.sessionNumber}
-                                        </td>
-
-                                        <td className="px-6 py-5 text-gray-800 dark:text-slate-200">
-                                            {formatTime(session.checkInTime)}
-                                        </td>
-
-                                        <td className="px-6 py-5 text-gray-800 dark:text-slate-200">
-                                            {formatTime(session.checkOutTime)}
-                                        </td>
-
-                                        <td className="px-6 py-5 font-medium text-gray-800 dark:text-slate-200">
+                                        </TD>
+                                        <TD>{formatTime(session.checkInTime)}</TD>
+                                        <TD>{formatTime(session.checkOutTime)}</TD>
+                                        <TD className="font-medium text-slate-900 dark:text-slate-100">
                                             {formatWorkingHours(session.workingHours)}
-                                        </td>
-
-                                        <td className="px-6 py-5">
-
-                                            <span
-                                                className={`px-3 py-1 rounded-full text-sm font-medium
-                                    ${session.status === "Completed"
-                                                        ? "bg-green-100 text-green-700"
-                                                        : "bg-yellow-100 text-yellow-700"
-                                                    }`}
-                                            >
-                                                {session.status}
-                                            </span>
-
-                                        </td>
-
-                                    </tr>
-
+                                        </TD>
+                                        <TD>
+                                            <StatusBadge
+                                                status={session.status ?? "Unknown"}
+                                                tone={session.status === "Completed" ? "success" : "warning"}
+                                            />
+                                        </TD>
+                                    </TR>
                                 ))
-
                             ) : (
-
-                                <tr>
-
-                                    <td
-                                        colSpan={5}
-                                        className="text-center py-10 text-gray-500 dark:text-slate-400"
-                                    >
+                                <TR>
+                                    <TD colSpan={5} className="text-center py-10 text-slate-400 dark:text-slate-500">
                                         No attendance sessions found.
-                                    </td>
-
-                                </tr>
-
+                                    </TD>
+                                </TR>
                             )}
-
-                        </tbody>
-
-                    </table>
-
+                        </TBody>
+                    </Table>
                 </div>
 
-                <div className="bg-indigo-50 dark:bg-indigo-500/10 border-t border-indigo-100">
+                <div className="bg-primary-50 dark:bg-primary-500/10 border-t border-primary-100 dark:border-primary-500/20">
 
                     <div className="flex justify-between items-center px-6 py-4">
 
-                        <span className="font-semibold text-gray-700 dark:text-slate-300">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">
                             Total Working Hours
                         </span>
 
-                        <span className="text-xl font-bold text-indigo-700">
+                        <span className="text-xl font-bold text-primary-700 dark:text-primary-400">
                             {formatWorkingHours(attendance?.totalWorkingHours ?? 0)}
                         </span>
 
@@ -601,54 +486,56 @@ const MyAttendance: React.FC = () => {
 
                 </div>
 
-            </div>
+            </Card>
             {/* Weekly Summary */}
 
-            <div className="mt-8 bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-gray-200 dark:border-slate-700 overflow-hidden">
-                <div className="px-8 py-6 border-b border-gray-100 dark:border-slate-800">
-                    <h2 className="text-2xl font-extrabold text-gray-900 dark:text-slate-100 tracking-tight">
-                        This Week Summary
-                    </h2>
-                </div>
-
-                <div className="p-6 md:p-8">
-                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
-                        {weeklySummary?.days.map((day) => {
-                            const date = new Date(day.date);
-                            const isWeekend = date.getDay() === 0 || date.getDay() === 6;
-                            const isWeeklyOff = isWeekend && !day.isPresent;
-                            return (
-                                <div
-                                    key={day.date}
-                                    className="group flex flex-col items-center justify-between p-5 rounded-2xl border border-gray-100 dark:border-slate-800 bg-gray-50/50 hover:bg-white hover:border-indigo-100 hover:shadow-lg hover:shadow-indigo-50/50 transition-all duration-300"
-                                >
-                                    <div className="text-center">
-                                        <p className="text-xs font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider">
-                                            {date.toLocaleDateString("en-US", { weekday: "short" })}
-                                        </p>
-                                        <p className="text-2xl font-bold text-gray-900 dark:text-slate-100 mt-1">
-                                            {date.getDate()}
-                                        </p>
-                                    </div>
-
-                                    <div className="my-6 text-center">
-                                        <p className="text-2xl font-black text-indigo-600">
-                                            {day.workingHours > 0 ? formatWorkingHours(day.workingHours) : "--"}
-                                        </p>
-                                    </div>
-
-                                    <div className="flex items-center gap-2">
-                                        <span className={`w-2 h-2 rounded-full ${day.isOnLeave ? 'bg-indigo-500' : day.isPresent ? 'bg-emerald-500' : isWeeklyOff ? 'bg-gray-400' : 'bg-rose-400'}`} />
-                                        <span className={`text-xs font-semibold ${day.isOnLeave ? 'text-indigo-700' : day.isPresent ? 'text-emerald-700' : isWeeklyOff ? 'text-gray-500' : 'text-rose-600'}`}>
-                                            {day.isOnLeave ? "On Leave" : day.isPresent ? "Present" : isWeeklyOff ? "Weekly Off" : "Absent"}
-                                        </span>
-                                    </div>
+            <Card title="This Week Summary">
+                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+                    {weeklySummary?.days.map((day) => {
+                        const date = new Date(day.date);
+                        const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+                        const isWeeklyOff = isWeekend && !day.isPresent;
+                        const holiday = day.isPresent ? undefined : holidayByDate.get(day.date.slice(0, 10));
+                        const dayStatus = holiday
+                            ? { label: "Holiday", dot: "bg-amber-500", text: "text-amber-700 dark:text-amber-400" }
+                            : day.isOnLeave
+                                ? { label: "On Leave", dot: "bg-primary-500", text: "text-primary-700 dark:text-primary-400" }
+                                : day.isPresent
+                                    ? { label: "Present", dot: "bg-emerald-500", text: "text-emerald-700 dark:text-emerald-400" }
+                                    : isWeeklyOff
+                                        ? { label: "Weekly Off", dot: "bg-slate-400", text: "text-slate-500 dark:text-slate-400" }
+                                        : { label: "Absent", dot: "bg-rose-400", text: "text-rose-600 dark:text-rose-400" };
+                        return (
+                            <div
+                                key={day.date}
+                                className="group flex flex-col items-center justify-between p-5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-900 hover:border-primary-200 dark:hover:border-primary-800 transition-all duration-300"
+                            >
+                                <div className="text-center">
+                                    <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                                        {date.toLocaleDateString("en-US", { weekday: "short" })}
+                                    </p>
+                                    <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
+                                        {date.getDate()}
+                                    </p>
                                 </div>
-                            );
-                        })}
-                    </div>
+
+                                <div className="my-6 text-center">
+                                    <p className="text-2xl font-black text-primary-600 dark:text-primary-400">
+                                        {day.workingHours > 0 ? formatWorkingHours(day.workingHours) : "--"}
+                                    </p>
+                                </div>
+
+                                <div className="flex items-center gap-2" title={holiday?.name}>
+                                    <span className={`w-2 h-2 rounded-full ${dayStatus.dot}`} />
+                                    <span className={`text-xs font-semibold ${dayStatus.text}`}>
+                                        {dayStatus.label}
+                                    </span>
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
-            </div>
+            </Card>
         </div>
     );
 };

@@ -3,40 +3,26 @@ import React, { useEffect, useMemo, useState } from 'react';
 import AddPerformanceRatingModal from "../components/modals/AddPerformanceRatingModal";
 import DeletePerformanceRatingModal from "../components/modals/DeletePerformanceRatingModal";
 import StarRating from "../components/common/StarRating";
-import Loader from "../components/common/Loader";
 import performanceRatingService from "../services/performanceRatingService";
 import { type PerformanceRating, type PerformanceRatingFormData } from "../models/PerformanceRating";
+import {
+    Button,
+    IconButton,
+    Input,
+    PageHeader,
+    EmptyState,
+    TableContainer,
+    Table,
+    THead,
+    TH,
+    TBody,
+    TR,
+    TD,
+    TableLoadingOverlay,
+    Pagination,
+} from "../components/ui";
 
-const getRatingAccent = (rating: number) => {
-    if (rating >= 5) {
-        return {
-            bar: "bg-emerald-500",
-            badge: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
-        };
-    }
-    if (rating === 4) {
-        return {
-            bar: "bg-sky-500",
-            badge: "bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300"
-        };
-    }
-    if (rating === 3) {
-        return {
-            bar: "bg-amber-500",
-            badge: "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
-        };
-    }
-    if (rating === 2) {
-        return {
-            bar: "bg-orange-500",
-            badge: "bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300"
-        };
-    }
-    return {
-        bar: "bg-red-500",
-        badge: "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300"
-    };
-};
+const PAGE_SIZE = 10;
 
 const PerformanceRatingPage: React.FC = () => {
     const [ratings, setRatings] = useState<PerformanceRating[]>([]);
@@ -51,10 +37,15 @@ const PerformanceRatingPage: React.FC = () => {
     const [ratingToDelete, setRatingToDelete] = useState<PerformanceRating | null>(null);
 
     const [search, setSearch] = useState("");
+    const [page, setPage] = useState(1);
 
     useEffect(() => {
         loadRatings();
     }, []);
+
+    useEffect(() => {
+        setPage(1);
+    }, [search]);
 
     const loadRatings = async () => {
         try {
@@ -132,114 +123,86 @@ const PerformanceRatingPage: React.FC = () => {
             .sort((a, b) => a.displayOrder - b.displayOrder);
     }, [ratings, search]);
 
+    const paginatedRatings = filteredRatings.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
     return (
-        <div className="space-y-6 max-w-[1600px] mx-auto p-6">
-            {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div>
-                    <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">Performance Ratings</h1>
-                    <p className="text-slate-500 dark:text-slate-400 mt-1">Define the rating scale used to evaluate employee performance</p>
-                </div>
-                <button className="flex items-center gap-2 bg-[#6C63FF] hover:bg-[#5B52F5] text-white px-5 py-2.5 rounded-xl font-medium shadow-sm" onClick={openAddModal}>
-                    <Plus size={18} /> Add Rating
-                </button>
-            </div>
+        <div className="space-y-6">
+            <PageHeader
+                title="Performance Ratings"
+                description="Define the rating scale used to evaluate employee performance"
+                actions={
+                    <Button variant="primary" leftIcon={<Plus size={16} />} onClick={openAddModal}>
+                        Add Rating
+                    </Button>
+                }
+            />
 
             {/* SEARCH */}
-            <div className="relative p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm">
-                <Search
-                    size={18}
-                    className="absolute left-9 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <input
-                    type="text"
+            <div className="sm:max-w-sm">
+                <Input
+                    leftIcon={<Search size={16} />}
                     placeholder="Search ratings by name..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    className="w-full h-11 rounded-full
-                       border border-slate-200 dark:border-slate-700
-                       bg-white dark:bg-slate-800
-                       pl-11 pr-4
-                       text-sm text-slate-900 dark:text-white
-                       placeholder:text-slate-400
-                       focus:outline-none
-                       focus:ring-2 focus:ring-[#6C63FF]/20
-                       focus:border-[#6C63FF]"
                 />
             </div>
 
-            {/* RATINGS LIST */}
-            <div className="relative min-h-[200px]">
-                {loading && (
-                    <div className="absolute inset-0 z-40 bg-white/60 dark:bg-slate-900/60 backdrop-blur-[1px] rounded-2xl">
-                        <Loader />
-                    </div>
-                )}
-
-                {!loading && filteredRatings.length === 0 && (
-                    <div className="p-16 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl">
-                        <div className="inline-flex p-3 bg-slate-50 dark:bg-slate-950 text-slate-400 dark:text-slate-500 rounded-full mb-3">
-                            <Search size={24} />
-                        </div>
-                        <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100">No performance ratings found</h3>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-xs mx-auto">
-                            Try adjusting your search, or add a new rating to the scale.
-                        </p>
-                    </div>
-                )}
-
-                {filteredRatings.length > 0 && (
-                    <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
-                        {filteredRatings.map((rating) => {
-                            const accent = getRatingAccent(rating.rating);
-
-                            return (
-                                <div
-                                    key={rating.id}
-                                    className="flex items-stretch hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-                                >
-                                    <div className={`w-1.5 shrink-0 ${accent.bar}`} />
-
-                                    <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6 py-4 px-5">
-                                        <span
-                                            className={`shrink-0 self-start sm:self-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${accent.badge}`}
-                                        >
-                                            <ListOrdered size={12} />
-                                            #{rating.displayOrder}
-                                        </span>
-
-                                        <div className="sm:w-52 shrink-0">
-                                            <h3 className="font-bold text-base dark:text-white">{rating.ratingName}</h3>
-                                            <StarRating value={rating.rating} size={16} className="mt-1" />
-                                        </div>
-
-                                        <p className="flex-1 text-sm text-slate-500 dark:text-slate-400 line-clamp-2">
-                                            {rating.description || "No description provided."}
-                                        </p>
-
-                                        <div className="flex gap-2 shrink-0 self-start sm:self-auto">
-                                            <button
-                                                onClick={() => openEditModal(rating)}
-                                                title="Edit"
-                                                className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700 dark:text-slate-300"
-                                            >
-                                                <Edit2 size={16} />
-                                            </button>
-                                            <button
-                                                onClick={() => handleDeleteClick(rating)}
-                                                title="Delete"
-                                                className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"
-                                            >
-                                                <Trash2 size={16} />
-                                            </button>
-                                        </div>
+            <TableContainer>
+                <Table>
+                    <THead>
+                        <tr>
+                            <TH>Order</TH>
+                            <TH>Rating</TH>
+                            <TH>Description</TH>
+                            <TH className="text-right">Actions</TH>
+                        </tr>
+                    </THead>
+                    <TBody>
+                        {paginatedRatings.map((rating) => (
+                            <TR key={rating.id}>
+                                <TD>
+                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                        <ListOrdered size={12} />
+                                        #{rating.displayOrder}
+                                    </span>
+                                </TD>
+                                <TD>
+                                    <div className="font-medium text-slate-900 dark:text-slate-100">{rating.ratingName}</div>
+                                    <StarRating value={rating.rating} size={16} className="mt-1" />
+                                </TD>
+                                <TD className="max-w-sm">
+                                    <p className="line-clamp-2 text-slate-500 dark:text-slate-400">
+                                        {rating.description || "No description provided."}
+                                    </p>
+                                </TD>
+                                <TD className="text-right">
+                                    <div className="flex items-center justify-end gap-1">
+                                        <IconButton label="Edit rating" onClick={() => openEditModal(rating)}>
+                                            <Edit2 size={15} />
+                                        </IconButton>
+                                        <IconButton label="Delete rating" tone="danger" onClick={() => handleDeleteClick(rating)}>
+                                            <Trash2 size={15} />
+                                        </IconButton>
                                     </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                )}
-            </div>
+                                </TD>
+                            </TR>
+                        ))}
+                    </TBody>
+                </Table>
+                <TableLoadingOverlay show={loading} />
+            </TableContainer>
+
+            {!loading && filteredRatings.length === 0 && (
+                <EmptyState
+                    icon={ListOrdered}
+                    title="No performance ratings found"
+                    description="Try adjusting your search, or add a new rating to the scale."
+                />
+            )}
+
+            {filteredRatings.length > 0 && (
+                <Pagination page={page} pageSize={PAGE_SIZE} totalItems={filteredRatings.length} onPageChange={setPage} />
+            )}
 
             <AddPerformanceRatingModal
                 isOpen={isModalOpen}

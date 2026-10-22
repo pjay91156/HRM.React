@@ -9,6 +9,7 @@ import {
 
 import {getDepartmentChart} from "../../services/dashboardService"
 import { useTheme } from "../../context/ThemeContext";
+import { Card } from "../ui";
 
 const COLORS = [
   "#6366F1",
@@ -44,17 +45,7 @@ const DepartmentChart = () => {
   );
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
-
-      <div className="mb-6">
-        <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-          By Department
-        </h3>
-
-        <p className="text-slate-500 dark:text-slate-400">
-          {totalEmployees} total employees
-        </p>
-      </div>
+    <Card title="By Department" description={`${totalEmployees} total employees`}>
 
       <div className="h-[280px]">
         <ResponsiveContainer width="100%" height="100%">
@@ -113,7 +104,7 @@ const DepartmentChart = () => {
           </div>
         ))}
       </div>
-    </div>
+    </Card>
   );
 };
 

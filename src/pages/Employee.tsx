@@ -7,25 +7,49 @@ import {
     Edit2,
     Trash2,
     ShieldCheck,
-    ShieldMinus
+    ShieldMinus,
+    Users
 } from 'lucide-react';
 
 import employeeService from '../services/employeeService';
 import profileService from '../services/profileService';
+import departmentService from '../services/departmemtService';
 import { type EmployeeResponse } from "../models/Employee";
 import AddEmployeeModal from '../components/modals/AddEmployeeModal';
-import Loader from "../components/common/Loader";
 import DeleteEmployeeModal from '../components/modals/DeleteEmployeeModal';
+import {
+    Button,
+    IconButton,
+    Input,
+    Select,
+    PageHeader,
+    StatusBadge,
+    EmptyState,
+    TableContainer,
+    Table,
+    THead,
+    TH,
+    TBody,
+    TR,
+    TD,
+    TableLoadingOverlay,
+    Pagination,
+    type BadgeTone,
+} from "../components/ui";
 
-const ROLE_BADGE: Record<string, string> = {
-    Employee: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300",
-    Admin: "bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700",
-    SuperAdmin: "bg-amber-50 text-amber-700"
+const ROLE_TONE: Record<EmployeeResponse["role"], BadgeTone> = {
+    Employee: "neutral",
+    Admin: "primary",
+    SuperAdmin: "warning",
 };
+
+const PAGE_SIZE = 10;
 
 const EmployeesTable: React.FC = () => {
     const [employees, setEmployees] = useState<EmployeeResponse[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
+    const [departments, setDepartments] = useState<{ id: string; departmentName: string }[]>([]);
+    const [departmentFilter, setDepartmentFilter] = useState('');
     const [loading, setLoading] = useState(false);
     const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
     const [addEmployeeLoading, setAddEmployeeLoading] = useState(false);
@@ -35,6 +59,7 @@ const EmployeesTable: React.FC = () => {
     const [currentEmployeeId, setCurrentEmployeeId] = useState<string | null>(null);
     const [currentRole, setCurrentRole] = useState<"Employee" | "Admin" | "SuperAdmin" | null>(null);
     const [roleChangingId, setRoleChangingId] = useState<string | null>(null);
+    const [page, setPage] = useState(1);
 
     const openAddModal = () => {
         setEditingEmployee(null);
@@ -74,7 +99,15 @@ const EmployeesTable: React.FC = () => {
     useEffect(() => {
         loadEmployees();
         loadCurrentProfile();
+        departmentService
+            .getDepartments()
+            .then((response) => setDepartments(response.data ?? []))
+            .catch((error) => console.error(error));
     }, []);
+
+    useEffect(() => {
+        setPage(1);
+    }, [searchQuery, departmentFilter]);
 
     const loadCurrentProfile = async () => {
         try {
@@ -139,11 +172,15 @@ const EmployeesTable: React.FC = () => {
     };
 
     const filteredEmployees = employees.filter(emp =>
-        emp.firstName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        emp.lastName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        emp.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        emp.departmentName?.toLowerCase().includes(searchQuery.toLowerCase())
+        (!departmentFilter || emp.departmentId === departmentFilter) && (
+            emp.firstName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            emp.lastName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            emp.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            emp.departmentName?.toLowerCase().includes(searchQuery.toLowerCase())
+        )
     );
+
+    const paginatedEmployees = filteredEmployees.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
     const handleDeleteClick = (emp: EmployeeResponse) => {
         setSelectedEmployee(emp);
@@ -169,135 +206,122 @@ const EmployeesTable: React.FC = () => {
     };
 
     return (
-        <div className="space-y-6 max-w-[1600px] mx-auto">
-            {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Employees</h1>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Manage and organize your team members</p>
+        <div className="space-y-6">
+            <PageHeader
+                title="Employees"
+                description="Manage and organize your team members"
+                actions={
+                    <Button variant="primary" leftIcon={<Plus size={16} />} onClick={openAddModal}>
+                        Add Employee
+                    </Button>
+                }
+            />
+
+            {/* SEARCH & FILTERS */}
+            <div className="flex flex-col sm:flex-row gap-3">
+                <div className="sm:w-full sm:max-w-sm">
+                    <Input
+                        leftIcon={<Search size={16} />}
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search by name, email or department..."
+                    />
                 </div>
-                <button
-                    className="inline-flex items-center justify-center gap-2 bg-[#6C63FF] hover:bg-[#5B52F5] text-white text-sm font-medium px-4 py-2.5 rounded-xl transition-colors duration-150 shadow-sm"
-                    onClick={openAddModal}
-                >
-                    <Plus size={16} />
-                    Add Employee
-                </button>
+                <div className="sm:w-56">
+                    <Select
+                        value={departmentFilter}
+                        onChange={(e) => setDepartmentFilter(e.target.value)}
+                        aria-label="Filter by department"
+                    >
+                        <option value="">All Departments</option>
+                        {departments.map((dept) => (
+                            <option key={dept.id} value={dept.id}>{dept.departmentName}</option>
+                        ))}
+                    </Select>
+                </div>
             </div>
 
-            {/* SEARCH */}
-            <div className="flex items-center bg-white dark:bg-slate-900 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-all duration-150">
-                <Search size={18} className="text-slate-400 dark:text-slate-500 mr-2.5 flex-shrink-0" />
-                <input
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search by name, email or department..."
-                    className="w-full bg-transparent outline-none text-slate-600 dark:text-slate-400 placeholder-slate-400 dark:placeholder-slate-500 text-sm"
-                />
-            </div>
-
-            {/* TABLE CONTAINER */}
-            {/* Note: min-h style removed so the wrapper collapses naturally to fit a small number of rows */}
-            <div className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden shadow-sm">
-
-                {loading && (
-                    <div className="absolute inset-x-0 bottom-0 top-[45px] z-40 bg-white/60 dark:bg-slate-900/60 backdrop-blur-[1px] transition-all">
-                        <Loader />
-                    </div>
-                )}
-
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                        <thead>
-                            <tr className="relative z-30 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                                <th className="py-3.5 px-6 font-semibold">Employee</th>
-                                <th className="py-3.5 px-4 font-semibold">Contact</th>
-                                <th className="py-3.5 px-4 font-semibold">Department</th>
-                                <th className="py-3.5 px-4 font-semibold">Designation</th>
-                                <th className="py-3.5 px-4 font-semibold">Role</th>
-                                <th className="py-3.5 px-6 font-semibold text-right">Actions</th>
-                            </tr>
-                        </thead>
-
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {filteredEmployees.map(emp => (
-                                <tr key={emp.id} className="group hover:bg-slate-50/70 transition-colors duration-150">
-                                    <td className="py-4 px-6">
-                                        <div className="font-medium text-slate-900 dark:text-slate-100 text-sm">{emp.firstName} {emp.lastName}</div>
-                                        <div className="text-xs font-mono text-slate-400 dark:text-slate-500 mt-0.5">{emp.employeeCode || "N/A"}</div>
-                                    </td>
-                                    <td className="py-4 px-4 text-sm text-slate-600 dark:text-slate-400">
-                                        <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                                            <Mail size={14} className="text-slate-400 dark:text-slate-500" />
-                                            <span>{emp.email}</span>
+            <TableContainer>
+                <Table>
+                    <THead>
+                        <tr>
+                            <TH>Employee</TH>
+                            <TH>Contact</TH>
+                            <TH>Department</TH>
+                            <TH>Designation</TH>
+                            <TH>Role</TH>
+                            <TH className="text-right">Actions</TH>
+                        </tr>
+                    </THead>
+                    <TBody>
+                        {paginatedEmployees.map(emp => (
+                            <TR key={emp.id}>
+                                <TD>
+                                    <div className="font-medium text-slate-900 dark:text-slate-100 text-sm">{emp.firstName} {emp.lastName}</div>
+                                    <div className="text-xs font-mono text-slate-400 dark:text-slate-500 mt-0.5">{emp.employeeCode || "N/A"}</div>
+                                </TD>
+                                <TD>
+                                    <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                                        <Mail size={14} className="text-slate-400 dark:text-slate-500" />
+                                        <span>{emp.email}</span>
+                                    </div>
+                                    {emp.phone && (
+                                        <div className="flex items-center gap-2 text-xs text-slate-400 dark:text-slate-500 mt-1">
+                                            <Phone size={13} className="text-slate-300" />
+                                            <span>{emp.phone}</span>
                                         </div>
-                                        {emp.phone && (
-                                            <div className="flex items-center gap-2 text-xs text-slate-400 dark:text-slate-500 mt-1">
-                                                <Phone size={13} className="text-slate-300" />
-                                                <span>{emp.phone}</span>
-                                            </div>
+                                    )}
+                                </TD>
+                                <TD>
+                                    <StatusBadge status={emp.departmentName} tone="primary" />
+                                </TD>
+                                <TD>
+                                    <StatusBadge status={emp.designationName} tone="neutral" />
+                                </TD>
+                                <TD>
+                                    <StatusBadge
+                                        status={emp.role === "SuperAdmin" ? "Super Admin" : emp.role}
+                                        tone={ROLE_TONE[emp.role]}
+                                    />
+                                </TD>
+                                <TD className="text-right">
+                                    <div className="flex items-center justify-end gap-1">
+                                        {getRoleAction(emp) && (
+                                            <IconButton
+                                                label={getRoleAction(emp)!.label}
+                                                tone="primary"
+                                                disabled={roleChangingId === emp.id}
+                                                onClick={getRoleAction(emp)!.onClick}
+                                            >
+                                                {emp.role === "Admin" ? <ShieldMinus size={15} /> : <ShieldCheck size={15} />}
+                                            </IconButton>
                                         )}
-                                    </td>
-                                    <td className="py-4 px-4 text-sm">
-                                        <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 text-xs font-medium">
-                                            {emp.departmentName}
-                                        </span>
-                                    </td>
-                                    <td className="py-4 px-4 text-sm text-slate-600 dark:text-slate-400">
-                                        <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-medium">
-                                            {emp.designationName}
-                                        </span>
-                                    </td>
-                                    <td className="py-4 px-4 text-sm">
-                                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${ROLE_BADGE[emp.role] ?? ROLE_BADGE.Employee}`}>
-                                            {emp.role === "SuperAdmin" ? "Super Admin" : emp.role}
-                                        </span>
-                                    </td>
-                                    <td className="py-4 px-6 text-right">
-                                        <div className="flex items-center justify-end gap-1.5">
-                                            {getRoleAction(emp) && (
-                                                <button
-                                                    onClick={getRoleAction(emp)!.onClick}
-                                                    disabled={roleChangingId === emp.id}
-                                                    title={getRoleAction(emp)!.label}
-                                                    className="text-slate-400 dark:text-slate-500 hover:text-indigo-600 p-1.5 rounded-lg hover:bg-indigo-50 transition-colors duration-150 disabled:opacity-50"
-                                                >
-                                                    {emp.role === "Admin" ? <ShieldMinus size={15} /> : <ShieldCheck size={15} />}
-                                                </button>
-                                            )}
-                                            <button
-                                                className="text-slate-400 dark:text-slate-500 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors duration-150"
-                                                onClick={() => openEditModal(emp)}
-                                            >
-                                                <Edit2 size={15} />
-                                            </button>
-                                            <button
-                                                className="text-slate-400 dark:text-slate-500 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition-colors duration-150"
-                                                onClick={() => handleDeleteClick(emp)}
-                                            >
-                                                <Trash2 size={15} />
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                                        <IconButton label="Edit employee" onClick={() => openEditModal(emp)}>
+                                            <Edit2 size={15} />
+                                        </IconButton>
+                                        <IconButton label="Delete employee" tone="danger" onClick={() => handleDeleteClick(emp)}>
+                                            <Trash2 size={15} />
+                                        </IconButton>
+                                    </div>
+                                </TD>
+                            </TR>
+                        ))}
+                    </TBody>
+                </Table>
+                <TableLoadingOverlay show={loading} />
+            </TableContainer>
 
-                {/* EMPTY STATE */}
-                {!loading && filteredEmployees.length === 0 && (
-                    <div className="p-16 text-center">
-                        <div className="inline-flex p-3 bg-slate-50 dark:bg-slate-950 text-slate-400 dark:text-slate-500 rounded-full mb-3">
-                            <Search size={24} />
-                        </div>
-                        <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100">No employees found</h3>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-xs mx-auto">
-                            Try adjusting your search terms or filters to find what you are looking for.
-                        </p>
-                    </div>
-                )}
-            </div>
+            {!loading && filteredEmployees.length === 0 && (
+                <EmptyState
+                    icon={Users}
+                    title="No employees found"
+                    description="Try adjusting your search terms or filters to find what you are looking for."
+                />
+            )}
+
+            {filteredEmployees.length > 0 && (
+                <Pagination page={page} pageSize={PAGE_SIZE} totalItems={filteredEmployees.length} onPageChange={setPage} />
+            )}
 
             <AddEmployeeModal
                 isOpen={isModalOpen}

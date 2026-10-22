@@ -10,6 +10,7 @@ import {
 import reportService from "../services/reportService";
 import performanceCycleService from "../services/performanceCycleService";
 import { toast } from "react-toastify";
+import { Card, Button, Input, Select, FormField, PageHeader } from "../components/ui";
 
 interface PerformanceCycleOption {
     id: string;
@@ -46,7 +47,7 @@ const ReportCard: React.FC<{
     };
 
     return (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 flex flex-col">
+        <Card className="flex flex-col">
             <div className="flex items-start gap-3">
                 <div className={`p-3 rounded-xl ${iconBg} shrink-0`}>{icon}</div>
                 <div>
@@ -57,19 +58,18 @@ const ReportCard: React.FC<{
 
             {children && <div className="mt-5 space-y-3">{children}</div>}
 
-            <button
+            <Button
+                variant="primary"
                 onClick={handleDownload}
-                disabled={downloading}
-                className="mt-5 inline-flex items-center justify-center gap-2 bg-[#6C63FF] hover:bg-[#5B52F5] text-white text-sm font-medium px-4 py-2.5 rounded-xl transition-colors disabled:opacity-60"
+                isLoading={downloading}
+                leftIcon={<Download size={16} />}
+                className="mt-5"
             >
-                <Download size={16} />
                 {downloading ? "Preparing CSV..." : "Download CSV"}
-            </button>
-        </div>
+            </Button>
+        </Card>
     );
 };
-
-const inputClass = "w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-700 dark:text-slate-300";
 
 const Reports: React.FC = () => {
     const [attendanceFrom, setAttendanceFrom] = useState(monthStartIso());
@@ -98,13 +98,11 @@ const Reports: React.FC = () => {
     };
 
     return (
-        <div className="space-y-6 max-w-[1600px] mx-auto">
-            <div>
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Reports</h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                    Generate and download CSV reports for your organization and team.
-                </p>
-            </div>
+        <div className="space-y-6">
+            <PageHeader
+                title="Reports"
+                description="Generate and download CSV reports for your organization and team."
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
@@ -124,14 +122,12 @@ const Reports: React.FC = () => {
                     onDownload={() => reportService.downloadAttendanceReport(attendanceFrom, attendanceTo)}
                 >
                     <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">From</label>
-                            <input type="date" value={attendanceFrom} onChange={(e) => setAttendanceFrom(e.target.value)} className={inputClass} />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">To</label>
-                            <input type="date" value={attendanceTo} onChange={(e) => setAttendanceTo(e.target.value)} className={inputClass} />
-                        </div>
+                        <FormField label="From">
+                            <Input type="date" value={attendanceFrom} onChange={(e) => setAttendanceFrom(e.target.value)} />
+                        </FormField>
+                        <FormField label="To">
+                            <Input type="date" value={attendanceTo} onChange={(e) => setAttendanceTo(e.target.value)} />
+                        </FormField>
                     </div>
                 </ReportCard>
 
@@ -143,25 +139,22 @@ const Reports: React.FC = () => {
                     onDownload={() => reportService.downloadLeaveReport(leaveFrom || undefined, leaveTo || undefined, leaveStatus || undefined)}
                 >
                     <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">From (optional)</label>
-                            <input type="date" value={leaveFrom} onChange={(e) => setLeaveFrom(e.target.value)} className={inputClass} />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">To (optional)</label>
-                            <input type="date" value={leaveTo} onChange={(e) => setLeaveTo(e.target.value)} className={inputClass} />
-                        </div>
+                        <FormField label="From (optional)">
+                            <Input type="date" value={leaveFrom} onChange={(e) => setLeaveFrom(e.target.value)} />
+                        </FormField>
+                        <FormField label="To (optional)">
+                            <Input type="date" value={leaveTo} onChange={(e) => setLeaveTo(e.target.value)} />
+                        </FormField>
                     </div>
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Status (optional)</label>
-                        <select value={leaveStatus} onChange={(e) => setLeaveStatus(e.target.value)} className={inputClass}>
+                    <FormField label="Status (optional)">
+                        <Select value={leaveStatus} onChange={(e) => setLeaveStatus(e.target.value)}>
                             <option value="">All</option>
                             <option value="Pending">Pending</option>
                             <option value="Approved">Approved</option>
                             <option value="Rejected">Rejected</option>
                             <option value="Cancelled">Cancelled</option>
-                        </select>
-                    </div>
+                        </Select>
+                    </FormField>
                 </ReportCard>
 
                 <ReportCard
@@ -171,15 +164,14 @@ const Reports: React.FC = () => {
                     description="Self and manager scores for you and your direct reports, optionally filtered by cycle."
                     onDownload={() => reportService.downloadPerformanceReviewReport(selectedCycleId || undefined)}
                 >
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Cycle (optional)</label>
-                        <select value={selectedCycleId} onChange={(e) => setSelectedCycleId(e.target.value)} className={inputClass}>
+                    <FormField label="Cycle (optional)">
+                        <Select value={selectedCycleId} onChange={(e) => setSelectedCycleId(e.target.value)}>
                             <option value="">All Cycles</option>
                             {cycles.map((cycle) => (
                                 <option key={cycle.id} value={cycle.id}>{cycle.cycleName}</option>
                             ))}
-                        </select>
-                    </div>
+                        </Select>
+                    </FormField>
                 </ReportCard>
             </div>
 

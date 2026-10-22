@@ -1,7 +1,8 @@
 import { useState, type ChangeEvent } from "react";
 import { Link } from "react-router-dom";
 import { forgotPassword } from "../services/authService";
-import Loader from "../components/common/Loader";
+import { Button, Card, FormField, Input } from "../components/ui";
+import hrmLogo from "../assets/images/HRM.png";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -35,82 +36,51 @@ export default function ForgotPassword() {
     }
   };
 
-  const inputClass = `w-full px-3 py-2.5 border rounded-md text-sm outline-none placeholder-gray-400 dark:placeholder-slate-500 transition-colors
-    ${error
-      ? "border-red-500"
-      : "border-gray-300 dark:border-slate-600 focus:border-[#4a90e2]"
-    }`;
-
   return (
-    <div className="min-h-screen bg-[#112240] flex items-center justify-center p-4 sm:p-6 lg:p-8">
-
-      <div className="w-full max-w-[500px] bg-[#f8f9fa] py-8 sm:py-12 px-6 sm:px-10 rounded-sm shadow-2xl border border-gray-200/20">
-
-        <h1 className="text-3xl font-semibold text-[#09132c] mb-2 text-center">
-          Forgot Password
-        </h1>
-
-        <p className="text-center text-gray-600 dark:text-slate-400 mb-8">
-          Enter your email and we'll send you a link to reset your password
-        </p>
-
-        <div className="bg-white dark:bg-slate-900 border border-[#e9ecef] rounded-lg p-5 sm:p-8 shadow-sm">
-
-          {submitted ? (
-            <div className="text-center space-y-4">
-              <p className="text-sm text-gray-700 dark:text-slate-300">
-                If an account exists for <span className="font-medium">{email}</span>, a password reset link has been sent to it.
-              </p>
-              <p className="text-sm text-gray-500 dark:text-slate-400">
-                Didn't get it? Check your spam folder, or try again.
-              </p>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-[18px]">
-
-              <div className="flex flex-col">
-                <label className="text-sm font-semibold text-[#333e56] mb-2">
-                  Email
-                </label>
-
-                <input
-                  type="email"
-                  name="email"
-                  value={email}
-                  onChange={handleChange}
-                  className={inputClass}
-                />
-
-                {error && (
-                  <p className="text-red-500 text-xs mt-1">
-                    {error}
-                  </p>
-                )}
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-3 bg-[#4e91dc] text-white rounded-md text-base font-medium tracking-wide transition-colors hover:bg-[#3b7ec9] active:bg-[#2c6cb3] disabled:opacity-60 flex items-center justify-center gap-2"
-              >
-                {loading && <Loader size="sm" />}
-                {loading ? "Sending..." : "Send Reset Link"}
-              </button>
-
-            </form>
-          )}
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4 sm:p-6 lg:p-8">
+      <div className="w-full max-w-md">
+        <div className="mb-6 flex flex-col items-center gap-3">
+          <img src={hrmLogo} alt="HRM" className="h-12 w-auto object-contain" />
         </div>
 
-        <p className="mt-6 text-sm text-gray-600 dark:text-slate-400 text-center">
+        <Card padding="none">
+          <div className="p-6 sm:p-8">
+            <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100 text-center">
+              Forgot password
+            </h1>
+            <p className="text-center text-sm text-slate-500 dark:text-slate-400 mt-1 mb-6">
+              Enter your email and we'll send you a link to reset your password
+            </p>
+
+            {submitted ? (
+              <div className="text-center space-y-2">
+                <p className="text-sm text-slate-700 dark:text-slate-300">
+                  If an account exists for <span className="font-medium">{email}</span>, a password reset link has been sent to it.
+                </p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Didn't get it? Check your spam folder, or try again.
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <FormField label="Email" required error={error}>
+                  <Input type="email" name="email" value={email} onChange={handleChange} error={!!error} autoComplete="email" />
+                </FormField>
+
+                <Button type="submit" variant="primary" fullWidth isLoading={loading}>
+                  {loading ? "Sending..." : "Send reset link"}
+                </Button>
+              </form>
+            )}
+          </div>
+        </Card>
+
+        <p className="mt-6 text-sm text-slate-500 dark:text-slate-400 text-center">
           Remembered your password?{" "}
-          <Link
-            to="/login"
-            className="text-[#4a90e2] font-medium hover:underline"
-          >
-            Back to Login
+          <Link to="/login" className="text-primary-600 font-medium hover:underline dark:text-primary-400">
+            Back to login
           </Link>
         </p>
-
       </div>
     </div>
   );

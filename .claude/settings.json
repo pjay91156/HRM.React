@@ -4,6 +4,9 @@
       "d:\\HRM\\HRM.Api\\Repositories",
       "d:\\HRM\\HRM.Api\\Services",
       "d:\\HRM\\HRM.Api\\Controllers"
+    ],
+    "allow": [
+      "Read(//d/HRM/**)"
     ]
   }
 }

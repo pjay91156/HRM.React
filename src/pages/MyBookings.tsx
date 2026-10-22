@@ -6,14 +6,18 @@ import { type MeetingRoomBooking } from "../models/MeetingRoomBooking";
 import { formatDate, formatTime, todayIso } from "../utils/datetime";
 import CancelBookingModal from '../components/modals/CancelBookingModal';
 import Loader from "../components/common/Loader";
+import { Button, Card, EmptyState, IconButton, PageHeader, Pagination, StatusBadge } from "../components/ui";
 
 type FilterTab = "upcoming" | "past" | "cancelled" | "all";
+
+const PAGE_SIZE = 10;
 
 const MyBookings: React.FC = () => {
     const [bookings, setBookings] = useState<MeetingRoomBooking[]>([]);
     const [loading, setLoading] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const [activeTab, setActiveTab] = useState<FilterTab>("upcoming");
+    const [page, setPage] = useState(1);
 
     const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
     const [bookingToCancel, setBookingToCancel] = useState<MeetingRoomBooking | null>(null);
@@ -21,6 +25,10 @@ const MyBookings: React.FC = () => {
     useEffect(() => {
         loadBookings();
     }, []);
+
+    useEffect(() => {
+        setPage(1);
+    }, [activeTab]);
 
     const loadBookings = async () => {
         try {
@@ -46,6 +54,11 @@ const MyBookings: React.FC = () => {
             })
             .sort((a, b) => (a.bookingDate + a.startTime).localeCompare(b.bookingDate + b.startTime));
     }, [bookings, activeTab, today]);
+
+    const paginatedBookings = useMemo(
+        () => filteredBookings.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+        [filteredBookings, page]
+    );
 
     const handleCancelClick = (booking: MeetingRoomBooking) => {
         setBookingToCancel(booking);
@@ -77,54 +90,43 @@ const MyBookings: React.FC = () => {
 
     return (
         <div className="space-y-6 max-w-4xl mx-auto">
-            <div>
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">My Bookings</h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Your meeting room reservations</p>
-            </div>
+            <PageHeader title="My Bookings" description="Your meeting room reservations" />
 
             <div className="flex gap-2">
                 {tabs.map((tab) => (
-                    <button
+                    <Button
                         key={tab.id}
+                        size="sm"
+                        variant={activeTab === tab.id ? "primary" : "secondary"}
                         onClick={() => setActiveTab(tab.id)}
-                        className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
-                            activeTab === tab.id
-                                ? "bg-[#6C63FF] text-white"
-                                : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
-                        }`}
                     >
                         {tab.label}
-                    </button>
+                    </Button>
                 ))}
             </div>
 
             <div className="relative min-h-[160px]">
                 {loading && (
-                    <div className="absolute inset-0 z-40 bg-white/60 dark:bg-slate-900/60 backdrop-blur-[1px] rounded-2xl">
+                    <div className="absolute inset-0 z-40 bg-white/60 dark:bg-slate-900/60 backdrop-blur-[1px] rounded-xl">
                         <Loader />
                     </div>
                 )}
 
                 {!loading && filteredBookings.length === 0 && (
-                    <div className="p-16 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl">
-                        <div className="inline-flex p-3 bg-slate-50 dark:bg-slate-950 text-slate-400 dark:text-slate-500 rounded-full mb-3">
-                            <CalendarClock size={24} />
-                        </div>
-                        <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100">No bookings here</h3>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-xs mx-auto">
-                            Bookings you make will show up in the relevant tab.
-                        </p>
-                    </div>
+                    <Card>
+                        <EmptyState
+                            icon={CalendarClock}
+                            title="No bookings here"
+                            description="Bookings you make will show up in the relevant tab."
+                        />
+                    </Card>
                 )}
 
                 {filteredBookings.length > 0 && (
                     <div className="space-y-3">
-                        {filteredBookings.map((booking) => (
-                            <div
-                                key={booking.id}
-                                className="flex items-center gap-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-sm p-4"
-                            >
-                                <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 shrink-0">
+                        {paginatedBookings.map((booking) => (
+                            <Card key={booking.id} padding="sm" bodyClassName="flex items-center gap-4">
+                                <div className="p-2.5 rounded-xl bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-300 shrink-0">
                                     <DoorOpen size={20} />
                                 </div>
 
@@ -132,13 +134,10 @@ const MyBookings: React.FC = () => {
                                     <div className="flex items-center gap-2 flex-wrap">
                                         <h3 className="font-semibold text-slate-900 dark:text-slate-100">{booking.meetingRoomName}</h3>
                                         <span className="text-xs text-slate-400 dark:text-slate-500">· {booking.floorName}</span>
-                                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
-                                            booking.status === "Confirmed"
-                                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
-                                                : "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300"
-                                        }`}>
-                                            {booking.status}
-                                        </span>
+                                        <StatusBadge
+                                            status={booking.status}
+                                            tone={booking.status === "Confirmed" ? "success" : "danger"}
+                                        />
                                     </div>
                                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                                         {formatDate(booking.bookingDate)} · {formatTime(booking.startTime)} – {formatTime(booking.endTime)}
@@ -152,17 +151,26 @@ const MyBookings: React.FC = () => {
                                 </div>
 
                                 {booking.canCancel && (
-                                    <button
+                                    <IconButton
+                                        label="Cancel booking"
+                                        tone="danger"
                                         onClick={() => handleCancelClick(booking)}
-                                        title="Cancel booking"
-                                        className="p-2 rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors shrink-0"
                                     >
                                         <X size={18} />
-                                    </button>
+                                    </IconButton>
                                 )}
-                            </div>
+                            </Card>
                         ))}
                     </div>
+                )}
+
+                {filteredBookings.length > 0 && (
+                    <Pagination
+                        page={page}
+                        pageSize={PAGE_SIZE}
+                        totalItems={filteredBookings.length}
+                        onPageChange={setPage}
+                    />
                 )}
             </div>
 

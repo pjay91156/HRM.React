@@ -2,7 +2,8 @@ import { useState, type ChangeEvent } from "react";
 import  { type RegisterRequest } from "../models/RegisterModel";
 import { register } from "../services/authService";
 import { Link } from "react-router-dom";
-import Loader from "../components/common/Loader";
+import { Button, Card, FormField, Input } from "../components/ui";
+import hrmLogo from "../assets/images/HRM.png";
 
 export default function Register() {
   const [form, setForm] = useState<RegisterRequest>({
@@ -78,186 +79,116 @@ const handleSubmit = async (
   }
 };
 
-  const inputClass = (field: string) =>
-    `w-full px-3 py-2.5 border rounded-md text-sm outline-none placeholder-gray-400 dark:placeholder-slate-500 transition-colors
-    ${
-      errors[field]
-        ? "border-red-500"
-        : "border-gray-300 dark:border-slate-600 focus:border-[#4a90e2]"
-    }`;
-
   return (
-    // 🌌 FIXED HEIGHT HANDLING: Added dynamic padding and scroll fallback on the main screen component wrapper
-    <div className="min-h-screen bg-[#112240] flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans overflow-y-auto">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans overflow-y-auto">
+      <div className="w-full max-w-lg my-auto">
+        <div className="mb-6 flex flex-col items-center gap-3">
+          <img src={hrmLogo} alt="HRM" className="h-12 w-auto object-contain" />
+        </div>
 
-      {/* MAIN CARD: Added structural max-h constraint and custom scrollbars to accommodate all validation fields seamlessly */}
-      <div className="w-full max-w-[580px] my-auto bg-[#f8f9fa] py-8 sm:py-12 px-6 sm:px-10 rounded-sm flex flex-col items-center shadow-2xl border border-gray-200/20">
+        <Card padding="none">
+          <div className="p-6 sm:p-8">
+            <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100 text-center mb-6">
+              Create your account
+            </h1>
 
-        <h1 className="text-3xl font-semibold text-[#09132c] mb-6 tracking-tight text-center">
-          Create your account
-        </h1>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormField label="First name" required error={errors.firstName}>
+                  <Input
+                    type="text"
+                    name="firstName"
+                    value={form.firstName}
+                    onChange={handleChange}
+                    error={!!errors.firstName}
+                  />
+                </FormField>
 
-        {/* INNER CARD */}
-        <div className="w-full bg-white dark:bg-slate-900 border border-[#e9ecef] rounded-lg p-5 sm:p-8 shadow-sm">
-
-          <form onSubmit={handleSubmit} className="space-y-[18px]">
-
-            {/* FIRST + LAST NAME */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-              <div className="flex flex-col">
-                <label className="text-sm font-semibold text-[#333e56] mb-2">
-                  First Name
-                </label>
-                <input
-                  type="text"
-                  name="firstName"
-                  value={form.firstName}
-                  onChange={handleChange}
-                  className={inputClass("firstName")}
-                />
-                {errors.firstName && (
-                  <p className="text-red-500 text-xs mt-1">{errors.firstName}</p>
-                )}
+                <FormField label="Last name" required error={errors.lastName}>
+                  <Input
+                    type="text"
+                    name="lastName"
+                    value={form.lastName}
+                    onChange={handleChange}
+                    error={!!errors.lastName}
+                  />
+                </FormField>
               </div>
 
-              <div className="flex flex-col">
-                <label className="text-sm font-semibold text-[#333e56] mb-2">
-                  Last Name
-                </label>
-                <input
+              <FormField label="Company name" required error={errors.companyName}>
+                <Input
                   type="text"
-                  name="lastName"
-                  value={form.lastName}
+                  name="companyName"
+                  value={form.companyName}
                   onChange={handleChange}
-                  className={inputClass("lastName")}
+                  error={!!errors.companyName}
                 />
-                {errors.lastName && (
-                  <p className="text-red-500 text-xs mt-1">{errors.lastName}</p>
-                )}
-              </div>
+              </FormField>
 
-            </div>
-
-            {/* COMPANY */}
-            <div className="flex flex-col">
-              <label className="text-sm font-semibold text-[#333e56] mb-2">
-                Company name
-              </label>
-              <input
-                type="text"
-                name="companyName"
-                value={form.companyName}
-                onChange={handleChange}
-                className={inputClass("companyName")}
-              />
-              {errors.companyName && (
-                <p className="text-red-500 text-xs mt-1">
-                  {errors.companyName}
-                </p>
-              )}
-            </div>
-
-            {/* EMAIL */}
-            <div className="flex flex-col">
-              <label className="text-sm font-semibold text-[#333e56] mb-2">
-                Email
-              </label>
-              <input
-                type="email"
-                name="email"
-                value={form.email}
-                onChange={handleChange}
-                className={inputClass("email")}
-              />
-              {errors.email && (
-                <p className="text-red-500 text-xs mt-1">{errors.email}</p>
-              )}
-            </div>
-
-            {/* PASSWORD */}
-            <div className="flex flex-col">
-              <label className="text-sm font-semibold text-[#333e56] mb-2">
-                Password
-              </label>
-              <input
-                type="password"
-                name="password"
-                value={form.password}
-                onChange={handleChange}
-                className={inputClass("password")}
-              />
-              {errors.password && (
-                <p className="text-red-500 text-xs mt-1">{errors.password}</p>
-              )}
-            </div>
-
-            {/* CONFIRM PASSWORD */}
-            <div className="flex flex-col">
-              <label className="text-sm font-semibold text-[#333e56] mb-2">
-                Confirm Password
-              </label>
-              <input
-                type="password"
-                name="confirmPassword"
-                value={form.confirmPassword}
-                onChange={handleChange}
-                className={inputClass("confirmPassword")}
-              />
-              {errors.confirmPassword && (
-                <p className="text-red-500 text-xs mt-1">
-                  {errors.confirmPassword}
-                </p>
-              )}
-            </div>
-
-            {/* TERMS */}
-            <div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  name="agreeToTerms"             
+              <FormField label="Email" required error={errors.email}>
+                <Input
+                  type="email"
+                  name="email"
+                  value={form.email}
                   onChange={handleChange}
-                  className="w-4 h-4 cursor-pointer accent-[#4a90e2]"
+                  error={!!errors.email}
+                  autoComplete="email"
                 />
-                <label className="text-[13px] text-gray-600 dark:text-slate-400 select-none">
+              </FormField>
+
+              <FormField label="Password" required error={errors.password}>
+                <Input
+                  type="password"
+                  name="password"
+                  value={form.password}
+                  onChange={handleChange}
+                  error={!!errors.password}
+                  autoComplete="new-password"
+                />
+              </FormField>
+
+              <FormField label="Confirm password" required error={errors.confirmPassword}>
+                <Input
+                  type="password"
+                  name="confirmPassword"
+                  value={form.confirmPassword}
+                  onChange={handleChange}
+                  error={!!errors.confirmPassword}
+                  autoComplete="new-password"
+                />
+              </FormField>
+
+              <div>
+                <label className="flex items-center gap-2 text-[13px] text-slate-600 dark:text-slate-400 select-none">
+                  <input
+                    type="checkbox"
+                    name="agreeToTerms"
+                    onChange={handleChange}
+                    className="h-4 w-4 cursor-pointer rounded accent-primary-600"
+                  />
                   I accept{" "}
-                  <a href="#terms" className="text-[#4a90e2] hover:underline">
+                  <a href="#terms" className="text-primary-600 hover:underline dark:text-primary-400">
                     Terms and conditions
                   </a>
                 </label>
+                {errors.agreeToTerms && (
+                  <p className="mt-1 text-xs text-rose-500">{errors.agreeToTerms}</p>
+                )}
               </div>
-              {errors.agreeToTerms && (
-                <p className="text-red-500 text-xs mt-1">
-                  {errors.agreeToTerms}
-                </p>
-              )}
-            </div>
 
-            {/* BUTTON */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-3 bg-[#4e91dc] text-white rounded-md text-base font-medium tracking-wide transition-colors hover:bg-[#3b7ec9] active:bg-[#2c6cb3] disabled:opacity-60 flex items-center justify-center gap-2"
-            >
-              {loading && <Loader size="sm" />}
-              {loading ? "Creating account..." : "Continue"}
-            </button>
+              <Button type="submit" variant="primary" fullWidth isLoading={loading}>
+                {loading ? "Creating account..." : "Continue"}
+              </Button>
+            </form>
+          </div>
+        </Card>
 
-          </form>
-        </div>
-
-        {/* LOGIN */}
-        <p className="mt-6 text-sm text-gray-600 dark:text-slate-400 text-center">
+        <p className="mt-6 text-sm text-slate-500 dark:text-slate-400 text-center">
           Already have an account?{" "}
-          <Link
-            to="/login"
-            className="text-[#4a90e2] font-medium hover:underline"
-          >
+          <Link to="/login" className="text-primary-600 font-medium hover:underline dark:text-primary-400">
             Log in
           </Link>
         </p>
-
       </div>
     </div>
   );

@@ -25,6 +25,7 @@ const updateEmployee = async (id: string, employee: EmployeeFormData) => {
         firstName: employee.firstName,
         lastName: employee.lastName,
         email: employee.email,
+        empCode: employee.empCode,
         phone: employee.phone,
         departmentId: employee.departmentId,
         designationId: employee.designationId,

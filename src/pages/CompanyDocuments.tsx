@@ -12,7 +12,25 @@ import companyDocumentService from '../services/companyDocumentService';
 import { type CompanyDocument, type CompanyDocumentFormData, DOCUMENT_TYPE_OPTIONS } from "../models/CompanyDocument";
 import AddCompanyDocumentModal from '../components/modals/AddCompanyDocumentModal';
 import DeleteCompanyDocumentModal from '../components/modals/DeleteCompanyDocumentModal';
-import Loader from "../components/common/Loader";
+import {
+    Button,
+    EmptyState,
+    IconButton,
+    Input,
+    PageHeader,
+    Pagination,
+    Select,
+    Table,
+    TableContainer,
+    TableLoadingOverlay,
+    TBody,
+    TD,
+    TH,
+    THead,
+    TR
+} from "../components/ui";
+
+const PAGE_SIZE = 10;
 
 const formatFileSize = (bytes: number): string => {
     if (bytes < 1024) return `${bytes} B`;
@@ -27,6 +45,7 @@ const CompanyDocuments: React.FC = () => {
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [page, setPage] = useState(1);
 
     const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
     const [editingDocument, setEditingDocument] = useState<CompanyDocument | null>(null);
@@ -58,6 +77,15 @@ const CompanyDocuments: React.FC = () => {
                 return matchesSearch && matchesCategory;
             }),
         [documents, searchQuery, categoryFilter]
+    );
+
+    useEffect(() => {
+        setPage(1);
+    }, [searchQuery, categoryFilter]);
+
+    const paginatedDocuments = useMemo(
+        () => filteredDocuments.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+        [filteredDocuments, page]
     );
 
     const openAddModal = () => {
@@ -125,128 +153,97 @@ const CompanyDocuments: React.FC = () => {
     };
 
     return (
-        <div className="space-y-6 max-w-[1600px] mx-auto">
-            {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Company Documents</h1>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Upload and manage company-wide policies, contracts and other documents</p>
-                </div>
-                <button
-                    className="inline-flex items-center justify-center gap-2 bg-[#6C63FF] hover:bg-[#5B52F5] text-white text-sm font-medium px-4 py-2.5 rounded-xl transition-colors duration-150 shadow-sm"
-                    onClick={openAddModal}
-                >
-                    <Plus size={16} />
-                    Upload Document
-                </button>
-            </div>
+        <div className="space-y-6">
+            <PageHeader
+                title="Company Documents"
+                description="Upload and manage company-wide policies, contracts and other documents"
+                actions={
+                    <Button variant="primary" leftIcon={<Plus size={16} />} onClick={openAddModal}>
+                        Upload Document
+                    </Button>
+                }
+            />
 
             {/* SEARCH + FILTER */}
             <div className="flex flex-col sm:flex-row gap-3">
-                <div className="flex-1 flex items-center bg-white dark:bg-slate-900 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-all duration-150">
-                    <Search size={18} className="text-slate-400 dark:text-slate-500 mr-2.5 flex-shrink-0" />
-                    <input
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search documents..."
-                        className="w-full bg-transparent outline-none text-slate-600 dark:text-slate-400 placeholder-slate-400 dark:placeholder-slate-500 text-sm"
-                    />
-                </div>
-                <select
+                <Input
+                    className="flex-1"
+                    leftIcon={<Search size={16} />}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search documents..."
+                />
+                <Select
+                    className="sm:w-64"
                     value={categoryFilter}
                     onChange={(e) => setCategoryFilter(e.target.value)}
-                    className="bg-white dark:bg-slate-900 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm text-sm text-slate-600 dark:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all duration-150"
                 >
                     <option value="">All Categories</option>
                     {DOCUMENT_TYPE_OPTIONS.map((option) => (
                         <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
-                </select>
+                </Select>
             </div>
 
-            {/* TABLE CONTAINER */}
-            <div className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden shadow-sm">
+            <TableContainer>
+                <Table>
+                    <THead>
+                        <tr>
+                            <TH>Title</TH>
+                            <TH>Category</TH>
+                            <TH>File</TH>
+                            <TH>Size</TH>
+                            <TH className="text-right">Actions</TH>
+                        </tr>
+                    </THead>
 
-                {loading && (
-                    <div className="absolute inset-x-0 bottom-0 top-[45px] z-40 bg-white/60 dark:bg-slate-900/60 backdrop-blur-[1px] transition-all">
-                        <Loader />
-                    </div>
-                )}
+                    <TBody>
+                        {paginatedDocuments.map(doc => (
+                            <TR key={doc.id}>
+                                <TD>
+                                    <div className="font-medium text-slate-900 dark:text-slate-100 text-sm">{doc.title}</div>
+                                    {doc.description && (
+                                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{doc.description}</div>
+                                    )}
+                                </TD>
+                                <TD>
+                                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-400">
+                                        {doc.documentTypeName}
+                                    </span>
+                                </TD>
+                                <TD>{doc.fileName}</TD>
+                                <TD>{formatFileSize(doc.fileSize)}</TD>
+                                <TD className="text-right">
+                                    <div className="flex items-center justify-end gap-1.5">
+                                        <IconButton label="Download document" tone="primary" onClick={() => handleDownload(doc)}>
+                                            <Download size={15} />
+                                        </IconButton>
+                                        <IconButton label="Edit document" tone="primary" onClick={() => openEditModal(doc)}>
+                                            <Edit2 size={15} />
+                                        </IconButton>
+                                        <IconButton label="Delete document" tone="danger" onClick={() => handleDeleteClick(doc)}>
+                                            <Trash2 size={15} />
+                                        </IconButton>
+                                    </div>
+                                </TD>
+                            </TR>
+                        ))}
+                    </TBody>
+                </Table>
+                <TableLoadingOverlay show={loading} />
+            </TableContainer>
 
-                <div className="overflow-x-auto max-h-[65vh] overflow-y-auto">
-                    <table className="w-full text-left border-collapse">
-                        <thead>
-                            <tr className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                                <th className="sticky top-0 z-30 py-3.5 px-6 font-semibold bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-700">Title</th>
-                                <th className="sticky top-0 z-30 py-3.5 px-6 font-semibold bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-700">Category</th>
-                                <th className="sticky top-0 z-30 py-3.5 px-6 font-semibold bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-700">File</th>
-                                <th className="sticky top-0 z-30 py-3.5 px-6 font-semibold bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-700">Size</th>
-                                <th className="sticky top-0 z-30 py-3.5 px-6 font-semibold text-right bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-700">Actions</th>
-                            </tr>
-                        </thead>
+            {!loading && filteredDocuments.length === 0 && (
+                <EmptyState
+                    icon={FileText}
+                    title="No documents found"
+                    description="Try adjusting your search or filters, or upload a new document to get started."
+                />
+            )}
 
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {filteredDocuments.map(doc => (
-                                <tr key={doc.id} className="group hover:bg-slate-50/70 transition-colors duration-150">
-                                    <td className="py-4 px-6">
-                                        <div className="font-medium text-slate-900 dark:text-slate-100 text-sm">{doc.title}</div>
-                                        {doc.description && (
-                                            <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{doc.description}</div>
-                                        )}
-                                    </td>
-                                    <td className="py-4 px-6">
-                                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-[#6C63FF]/10 text-[#6C63FF]">
-                                            {doc.documentTypeName}
-                                        </span>
-                                    </td>
-                                    <td className="py-4 px-6">
-                                        <div className="text-sm text-slate-500 dark:text-slate-400">{doc.fileName}</div>
-                                    </td>
-                                    <td className="py-4 px-6">
-                                        <div className="text-sm text-slate-500 dark:text-slate-400">{formatFileSize(doc.fileSize)}</div>
-                                    </td>
-
-                                    <td className="py-4 px-6 text-right">
-                                        <div className="flex items-center justify-end gap-1.5">
-                                            <button
-                                                className="text-slate-400 dark:text-slate-500 hover:text-[#6C63FF] p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors duration-150"
-                                                onClick={() => handleDownload(doc)}
-                                            >
-                                                <Download size={15} />
-                                            </button>
-                                            <button
-                                                className="text-slate-400 dark:text-slate-500 hover:text-[#6C63FF] p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors duration-150"
-                                                onClick={() => openEditModal(doc)}
-                                            >
-                                                <Edit2 size={15} />
-                                            </button>
-                                            <button
-                                                className="text-slate-400 dark:text-slate-500 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors duration-150"
-                                                onClick={() => handleDeleteClick(doc)}
-                                            >
-                                                <Trash2 size={15} />
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-
-                {/* EMPTY STATE */}
-                {!loading && filteredDocuments.length === 0 && (
-                    <div className="p-16 text-center">
-                        <div className="inline-flex p-3 bg-slate-50 dark:bg-slate-950 text-slate-400 dark:text-slate-500 rounded-full mb-3">
-                            <FileText size={24} />
-                        </div>
-                        <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100">No documents found</h3>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-xs mx-auto">
-                            Try adjusting your search or filters, or upload a new document to get started.
-                        </p>
-                    </div>
-                )}
-            </div>
+            {filteredDocuments.length > 0 && (
+                <Pagination page={page} pageSize={PAGE_SIZE} totalItems={filteredDocuments.length} onPageChange={setPage} />
+            )}
 
             <AddCompanyDocumentModal
                 isOpen={isModalOpen}

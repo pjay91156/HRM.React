@@ -1,3 +1,24 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens — single source of truth for the app's brand color.
+ * primary-600/700 match the existing #6C63FF / #5B52F5 brand pair already
+ * used throughout the app; the rest of the ramp is derived from it so
+ * every shade (hover, tint backgrounds, focus rings, dark-mode accents)
+ * comes from one scale instead of scattered hex literals.
+ */
+@theme {
+  --color-primary-50: #F5F4FF;
+  --color-primary-100: #ECEAFF;
+  --color-primary-200: #DDD9FF;
+  --color-primary-300: #C3BCFF;
+  --color-primary-400: #A499FF;
+  --color-primary-500: #8B7FFF;
+  --color-primary-600: #6C63FF;
+  --color-primary-700: #5B52F5;
+  --color-primary-800: #4739D6;
+  --color-primary-900: #3B2FB0;
+  --color-primary-950: #241C6E;
+}

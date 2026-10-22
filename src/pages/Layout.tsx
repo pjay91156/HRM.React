@@ -2,20 +2,24 @@ import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from "re
 import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import {
     LayoutDashboard, Users, Building2, ChevronDown, LogOut, Briefcase,
-    CalendarRange, Clock, Menu, Bell, Sun, Moon, User, Lock, Settings, TrendingUp,
+    CalendarRange, Clock, Menu, Bell, User, Lock, Settings, TrendingUp,
     FileSpreadsheet,
     DoorOpen,
-   
-    Layers3,
-    Package,
-    CalendarClock,
     CalendarDays,
-    ClipboardList,
     FileText,
+    Bot,
+    History,
+    BookOpenText,
+    GraduationCap,
 } from "lucide-react";
 
 import hrmLogo from "../assets/images/HRM.png";
-import { useTheme } from "../context/ThemeContext";
+import { formatTimeAgo } from "../utils/datetime";
+import ThemeToggle from "../components/common/ThemeToggle";
+import {
+    startNotificationConnection,
+    stopNotificationConnection,
+} from "../services/notificationSignalR";
 import { type NotificationItem } from "../models/Notification";
 import {
     getMyNotifications,
@@ -28,6 +32,7 @@ import { type MyProfile } from "../models/Profile";
 import MyProfileModal from "../components/modals/MyProfileModal";
 import ChangePasswordModal from "../components/modals/ChangePasswordModal";
 import { getMediaUrl } from "../utils/media";
+import type { HubConnection } from "@microsoft/signalr/dist/esm/HubConnection";
 
 interface NavSubItem {
     id: string;
@@ -66,6 +71,15 @@ const NAV_ITEMS: NavItem[] = [
             { id: "MyLeaves", label: "My Leaves", path: "/my-leaves" },
             { id: "TeamLeaves", label: "Team Leaves", path: "/team-leaves" },
             { id: "LeaveCalendar", label: "Leave Calendar", path: "/team-leave-calendar" },
+        ],
+    },
+    {
+        id: "HolidayManagement",
+        label: "Holiday Management",
+        icon: <CalendarDays size={18} />,
+        subItems: [
+            { id: "Holidays", label: "Holidays", path: "/holiday-management/holidays", adminOnly: true },
+            { id: "HolidayCalendar", label: "Calendar", path: "/holiday-management/calendar" },
         ],
     },
     {
@@ -139,7 +153,10 @@ const NAV_ITEMS: NavItem[] = [
     },
     { id: "Departments", label: "Departments", path: "/departments", icon: <Building2 size={18} />, adminOnly: true },
     { id: "Designations", label: "Designations", path: "/designations", icon: <Briefcase size={18} />, adminOnly: true },
+    { id: "Courses", label: "Courses", path: "/courses", icon: <BookOpenText size={18} />, adminOnly: true },
+    { id: "MyLearning", label: "My Learning", path: "/learning", icon: <GraduationCap size={18} /> },
     { id: "Reports", label: "Reports", path: "/reports", icon: <FileSpreadsheet size={18} />, adminOnly: true },
+    { id: "ActivityLogs", label: "Activity Logs", path: "/activity-logs", icon: <History size={18} />, adminOnly: true },
     { id: "CompanyDocuments", label: "Company Documents", path: "/company-documents", icon: <FileText size={18} /> },
     {
     id: "settings",
@@ -153,7 +170,13 @@ const NAV_ITEMS: NavItem[] = [
 
         path: "/company-information",
       }]
-    }
+    },
+    {
+    id: "AIAssistant",
+    label: "AI Assistant",
+    path: "/ai-assistant",
+    icon: <Bot size={18} />,
+},
 ];
 
 const findActiveSection = (pathname: string) => {
@@ -169,19 +192,6 @@ const findActiveSection = (pathname: string) => {
     return { parent: null, current: null };
 };
 
-const formatTimeAgo = (dateString: string) => {
-    const seconds = Math.floor((Date.now() - new Date(dateString).getTime()) / 1000);
-
-    if (seconds < 60) return "Just now";
-    const minutes = Math.floor(seconds / 60);
-    if (minutes < 60) return `${minutes}m ago`;
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours}h ago`;
-    const days = Math.floor(hours / 24);
-    if (days < 7) return `${days}d ago`;
-    return new Date(dateString).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-};
-
 const Layout: React.FC = () => {
     // const [isEmployeesOpen, setIsEmployeesOpen] = useState(false);
     // const [isLeaveOpen, setIsLeaveOpen] = useState(false);
@@ -189,6 +199,8 @@ const Layout: React.FC = () => {
     // const [isPerformanceOpen, setIsPerformanceOpen] = useState(false);
     const [openMenu, setOpenMenu] = useState<string | null>(null);
     const [isCollapsed, setIsCollapsed] = useState(window.innerWidth < 1024);
+    const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+    const [isDesktop, setIsDesktop] = useState(window.innerWidth >= 768);
     const [isProfileOpen, setIsProfileOpen] = useState(false);
     const [isNotifOpen, setIsNotifOpen] = useState(false);
     const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -201,7 +213,6 @@ const Layout: React.FC = () => {
     const notifRef = useRef<HTMLDivElement>(null);
     const navigate = useNavigate();
     const location = useLocation();
-    const { theme, toggleTheme } = useTheme();
 
     const { parent, current } = findActiveSection(location.pathname);
 
@@ -229,12 +240,52 @@ const Layout: React.FC = () => {
     useEffect(() => {
         loadProfile();
     }, []);
+useEffect(() => {
+    loadNotifications();
 
-    useEffect(() => {
-        loadNotifications();
-        const interval = setInterval(loadNotifications, 45000);
-        return () => clearInterval(interval);
-    }, []);
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+        return;
+    }
+
+    let connection: HubConnection;
+
+    const connectSignalR = async () => {
+        try {
+            connection = await startNotificationConnection(token);
+
+            connection.on(
+                "ReceiveNotification",
+                handleNewNotification
+            );
+        } catch (error) {
+            console.error("SignalR connection failed:", error);
+        }
+    };
+
+    const handleNewNotification = (notification: NotificationItem) => {
+        console.log("New notification received:", notification);
+
+        setNotifications((prev) => [
+            notification,
+            ...prev,
+        ]);
+
+        setUnreadCount((prev) => prev + 1);
+    };
+
+    connectSignalR();
+
+    return () => {
+        connection?.off(
+            "ReceiveNotification",
+            handleNewNotification
+        );
+
+        stopNotificationConnection();
+    };
+}, []);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -255,6 +306,20 @@ const Layout: React.FC = () => {
             behavior: "auto", // or "smooth"
         });
     }, [location.pathname]);
+
+    useEffect(() => {
+        setIsMobileNavOpen(false);
+    }, [location.pathname]);
+
+    useEffect(() => {
+        const handleResize = () => setIsDesktop(window.innerWidth >= 768);
+        window.addEventListener("resize", handleResize);
+        return () => window.removeEventListener("resize", handleResize);
+    }, []);
+
+    // On mobile the sidebar always renders as a full-width drawer, so icon-only
+    // "collapsed" styling should only ever apply on desktop.
+    const showIconOnly = isCollapsed && isDesktop;
 
     const handleNotificationClick = async (notification: NotificationItem) => {
         setIsNotifOpen(false);
@@ -348,14 +413,17 @@ const Layout: React.FC = () => {
     }, [location.pathname]);
 
     return (
-        <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-slate-950 font-sans antialiased text-gray-900 dark:text-slate-100">
+        <div className="h-dvh overflow-hidden flex flex-col bg-slate-50 dark:bg-slate-950 font-sans antialiased text-slate-900 dark:text-slate-100">
 
             {/* Top Bar */}
-            <header className="h-16 shrink-0 bg-[#6C63FF] flex items-center justify-between px-4 sm:px-6 sticky top-0 z-35 shadow-md">
+            <header className="h-16 shrink-0 bg-primary-600 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-35 shadow-md">
                 <div className="flex items-center gap-2">
                     <img src={hrmLogo} alt="HRM" className="h-10 w-auto object-contain" />
                     <button
-                        onClick={() => setIsCollapsed(!isCollapsed)}
+                        onClick={() => {
+                            setIsCollapsed(!isCollapsed);
+                            setIsMobileNavOpen((prev) => !prev);
+                        }}
                         className="p-2 rounded-lg text-white hover:bg-white/10 transition-colors"
                         title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
                     >
@@ -364,14 +432,7 @@ const Layout: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1 sm:gap-2 relative" ref={dropdownRef}>
-                    <button
-                        type="button"
-                        onClick={toggleTheme}
-                        title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                        className="p-2 rounded-lg text-white hover:bg-white/10 transition-colors"
-                    >
-                        {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
-                    </button>
+                    <ThemeToggle />
 
                     <div className="relative" ref={notifRef}>
                         <button
@@ -382,21 +443,21 @@ const Layout: React.FC = () => {
                         >
                             <Bell size={20} />
                             {unreadCount > 0 && (
-                                <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white ring-2 ring-[#6C63FF]">
+                                <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-primary-600">
                                     {unreadCount > 9 ? "9+" : unreadCount}
                                 </span>
                             )}
                         </button>
 
                         {isNotifOpen && (
-                            <div className="absolute top-14 right-0 w-80 max-h-[420px] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-100 dark:border-slate-800 overflow-hidden">
-                                <div className="flex items-center justify-between px-4 py-3 border-b border-gray-50 dark:border-slate-800">
-                                    <p className="font-semibold text-gray-800 dark:text-slate-100">Notifications</p>
+                            <div className="absolute top-14 right-0 w-80 max-h-[420px] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden">
+                                <div className="flex items-center justify-between px-4 py-3 border-b border-slate-50 dark:border-slate-800">
+                                    <p className="font-semibold text-slate-800 dark:text-slate-100">Notifications</p>
                                     {unreadCount > 0 && (
                                         <button
                                             type="button"
                                             onClick={handleMarkAllAsRead}
-                                            className="text-xs font-medium text-[#6C63FF] hover:underline dark:text-indigo-400"
+                                            className="text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
                                         >
                                             Mark all as read
                                         </button>
@@ -405,7 +466,7 @@ const Layout: React.FC = () => {
 
                                 <div className="flex-1 overflow-y-auto">
                                     {notifications.length === 0 ? (
-                                        <div className="flex flex-col items-center justify-center gap-2 py-10 text-gray-400 dark:text-slate-500">
+                                        <div className="flex flex-col items-center justify-center gap-2 py-10 text-slate-400 dark:text-slate-500">
                                             <Bell size={22} />
                                             <span className="text-sm">You're all caught up</span>
                                         </div>
@@ -415,21 +476,21 @@ const Layout: React.FC = () => {
                                                 key={notification.id}
                                                 type="button"
                                                 onClick={() => handleNotificationClick(notification)}
-                                                className={`w-full flex items-start gap-3 px-4 py-3 text-left border-b border-gray-50 dark:border-slate-800 last:border-b-0 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors ${notification.isRead ? "" : "bg-indigo-50/50 dark:bg-indigo-500/5"
+                                                className={`w-full flex items-start gap-3 px-4 py-3 text-left border-b border-slate-100 dark:border-slate-800 last:border-b-0 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors ${notification.isRead ? "" : "bg-primary-50/50 dark:bg-primary-500/5"
                                                     }`}
                                             >
                                                 <span
-                                                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${notification.isRead ? "bg-transparent" : "bg-[#6C63FF]"
+                                                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${notification.isRead ? "bg-transparent" : "bg-primary-600"
                                                         }`}
                                                 />
                                                 <div className="min-w-0 flex-1">
-                                                    <p className={`text-sm truncate ${notification.isRead ? "text-gray-600 dark:text-slate-300" : "font-semibold text-gray-900 dark:text-slate-100"}`}>
+                                                    <p className={`text-sm truncate ${notification.isRead ? "text-slate-600 dark:text-slate-300" : "font-semibold text-slate-900 dark:text-slate-100"}`}>
                                                         {notification.title}
                                                     </p>
-                                                    <p className="text-xs text-gray-500 dark:text-slate-400 line-clamp-2 mt-0.5">
+                                                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5">
                                                         {notification.message}
                                                     </p>
-                                                    <p className="text-[11px] text-gray-400 dark:text-slate-500 mt-1">
+                                                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
                                                         {formatTimeAgo(notification.createdAt)}
                                                     </p>
                                                 </div>
@@ -454,35 +515,35 @@ const Layout: React.FC = () => {
                         {profilePictureSrc ? (
                             <img src={profilePictureSrc} alt={profileName} className="w-9 h-9 rounded-full object-cover shadow-sm" />
                         ) : (
-                            <div className="w-9 h-9 rounded-full bg-white text-[#6C63FF] flex items-center justify-center font-bold text-sm shadow-sm">
+                            <div className="w-9 h-9 rounded-full bg-white text-primary-600 flex items-center justify-center font-bold text-sm shadow-sm">
                                 {profileInitials}
                             </div>
                         )}
                         <div className="text-sm text-left hidden sm:block">
                             <p className="font-semibold text-white leading-tight">{profileName}</p>
-                            <p className="text-xs text-indigo-100 leading-tight">{profileDesignation}</p>
+                            <p className="text-xs text-primary-100 leading-tight">{profileDesignation}</p>
                         </div>
                         <ChevronDown
                             size={16}
-                            className={`text-indigo-100 hidden sm:block transition-transform ${isProfileOpen ? "rotate-180" : ""}`}
+                            className={`text-primary-100 hidden sm:block transition-transform ${isProfileOpen ? "rotate-180" : ""}`}
                         />
                     </button>
 
                     {/* Dropdown Menu */}
                     {isProfileOpen && (
-                        <div className="absolute top-14 right-0 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-100 dark:border-slate-800 overflow-hidden">
-                            <div className="relative px-4 py-4 bg-gradient-to-br from-[#6C63FF]/10 via-indigo-50 to-purple-50 dark:from-indigo-500/10 dark:via-slate-900 dark:to-purple-500/10">
+                        <div className="absolute top-14 right-0 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden">
+                            <div className="relative px-4 py-4 bg-primary-50 dark:bg-primary-500/10">
                                 <div className="flex items-center gap-3">
                                     {profilePictureSrc ? (
                                         <img src={profilePictureSrc} alt={profileName} className="w-10 h-10 rounded-full object-cover shadow-sm ring-2 ring-white dark:ring-slate-900" />
                                     ) : (
-                                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#6C63FF] to-indigo-700 text-white flex items-center justify-center font-bold text-sm shadow-sm ring-2 ring-white dark:ring-slate-900">
+                                        <div className="w-10 h-10 rounded-full bg-primary-600 text-white flex items-center justify-center font-bold text-sm shadow-sm ring-2 ring-white dark:ring-slate-900">
                                             {profileInitials}
                                         </div>
                                     )}
                                     <div className="min-w-0">
-                                        <p className="font-semibold text-gray-800 dark:text-slate-100 truncate">{profileName}</p>
-                                        <p className="text-xs text-gray-500 dark:text-slate-400 truncate">{profileDesignation}</p>
+                                        <p className="font-semibold text-slate-800 dark:text-slate-100 truncate">{profileName}</p>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{profileDesignation}</p>
                                     </div>
                                 </div>
                             </div>
@@ -494,14 +555,14 @@ const Layout: React.FC = () => {
                                     <button
                                         key={i}
                                         onClick={menuItem.onClick}
-                                        className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-slate-800 text-sm text-gray-700 dark:text-slate-300 transition-colors"
+                                        className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm text-slate-700 dark:text-slate-300 transition-colors"
                                     >
-                                        <span className="text-gray-400 dark:text-slate-500">{menuItem.icon}</span>
+                                        <span className="text-slate-400 dark:text-slate-500">{menuItem.icon}</span>
                                         {menuItem.label}
                                     </button>
                                 ))}
                             </div>
-                            <div className="border-t border-gray-50 dark:border-slate-800 py-1">
+                            <div className="border-t border-slate-50 dark:border-slate-800 py-1">
                                 <button
                                     onClick={handleLogout}
                                     className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-red-50 dark:hover:bg-red-500/10 text-sm text-red-500 transition-colors"
@@ -516,11 +577,23 @@ const Layout: React.FC = () => {
 
             <div className="flex flex-1 min-h-0">
 
+                {/* Mobile nav backdrop */}
+                {isMobileNavOpen && (
+                    <div
+                        className="fixed inset-0 top-16 z-30 bg-black/40 md:hidden"
+                        onClick={() => setIsMobileNavOpen(false)}
+                    />
+                )}
+
                 {/* Sidebar */}
-                <aside className={`${isCollapsed ? "w-[76px]" : "w-[240px]"} shrink-0 bg-white dark:bg-slate-900 border-r border-gray-100 dark:border-slate-800 flex flex-col transition-all duration-200`}>
+                <aside
+                    className={`fixed left-0 top-16 bottom-0 z-40 w-[240px] bg-white dark:bg-slate-900 border-r border-slate-100 dark:border-slate-800 flex flex-col transition-transform duration-200 ${isMobileNavOpen ? "translate-x-0" : "-translate-x-full"
+                        } md:static md:top-auto md:bottom-auto md:translate-x-0 md:shrink-0 md:transition-[width] ${isCollapsed ? "md:w-[76px]" : "md:w-[240px]"
+                        }`}
+                >
 
                     {/* Menu */}
-                    <nav className="min-h-0 overflow-y-auto p-3 space-y-1">
+                    <nav className="min-h-0 overflow-y-auto p-3 space-y-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                         {visibleNavItems.map((item) => {
                             if (!item.subItems) {
                                 const isActive = current?.id === item.id;
@@ -529,14 +602,14 @@ const Layout: React.FC = () => {
                                     <button
                                         key={item.id}
                                         onClick={() => navigate(item.path!)}
-                                        title={isCollapsed ? item.label : undefined}
-                                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${isCollapsed ? "justify-center" : ""} ${isActive
-                                            ? "bg-[#6C63FF] text-white font-semibold shadow-sm"
-                                            : "text-gray-500 hover:bg-gray-50 dark:text-slate-400 dark:hover:bg-slate-800"
+                                        title={showIconOnly ? item.label : undefined}
+                                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${showIconOnly ? "justify-center" : ""} ${isActive
+                                            ? "bg-primary-600 text-white font-semibold shadow-sm"
+                                            : "text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800"
                                             }`}
                                     >
                                         {item.icon}
-                                        {!isCollapsed && item.label}
+                                        {!showIconOnly && item.label}
                                     </button>
                                 );
                             }
@@ -545,7 +618,7 @@ const Layout: React.FC = () => {
                             const isSectionActive = parent?.id === item.id;
 
                             const toggleOpen = () => {
-                                if (isCollapsed) {
+                                if (showIconOnly) {
                                     setIsCollapsed(false);
                                 }
 
@@ -556,27 +629,27 @@ const Layout: React.FC = () => {
                                 <div key={item.id} className="space-y-1">
                                     <button
                                         onClick={toggleOpen}
-                                        title={isCollapsed ? item.label : undefined}
-                                        className={`w-full flex items-center px-3 py-2.5 rounded-xl text-sm transition-colors ${isCollapsed ? "justify-center" : "justify-between"} ${isSectionActive
-                                            ? "bg-[#6C63FF] text-white font-medium shadow-sm"
-                                            : "text-gray-500 hover:bg-gray-50 dark:text-slate-400 dark:hover:bg-slate-800"
+                                        title={showIconOnly ? item.label : undefined}
+                                        className={`w-full flex items-center px-3 py-2.5 rounded-xl text-sm transition-colors ${showIconOnly ? "justify-center" : "justify-between"} ${isSectionActive
+                                            ? "bg-primary-600 text-white font-medium shadow-sm"
+                                            : "text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800"
                                             }`}
                                     >
                                         <div className="flex items-center gap-3">
                                             {item.icon}
-                                            {!isCollapsed && item.label}
+                                            {!showIconOnly && item.label}
                                         </div>
-                                        {!isCollapsed && (
+                                        {!showIconOnly && (
                                             <ChevronDown
                                                 size={16}
-                                                className={`transition-transform ${isOpen ? "rotate-180" : ""} ${isSectionActive ? "text-white" : "text-gray-400 dark:text-slate-500"
+                                                className={`transition-transform ${isOpen ? "rotate-180" : ""} ${isSectionActive ? "text-white" : "text-slate-400 dark:text-slate-500"
                                                     }`}
                                             />
                                         )}
                                     </button>
 
-                                    {!isCollapsed && isOpen && (
-                                        <div className="ml-3 pl-2 border-l border-gray-100 dark:border-slate-800 space-y-1">
+                                    {!showIconOnly && isOpen && (
+                                        <div className="ml-3 pl-2 border-l border-slate-100 dark:border-slate-800 space-y-1">
                                             {item.subItems.map((subItem) => {
                                                 const isSubActive = current?.id === subItem.id;
                                                 return (
@@ -584,8 +657,8 @@ const Layout: React.FC = () => {
                                                         key={subItem.id}
                                                         onClick={() => navigate(subItem.path)}
                                                         className={`w-full text-left block px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${isSubActive
-                                                            ? "text-indigo-600 font-semibold bg-indigo-50/60 dark:text-indigo-400 dark:bg-indigo-500/10"
-                                                            : "text-gray-400 hover:text-gray-900 hover:bg-gray-50/50 dark:text-slate-500 dark:hover:text-slate-100 dark:hover:bg-slate-800/60"
+                                                            ? "text-primary-600 font-semibold bg-primary-50/60 dark:text-primary-400 dark:bg-primary-500/10"
+                                                            : "text-slate-400 hover:text-slate-900 hover:bg-slate-50/50 dark:text-slate-500 dark:hover:text-slate-100 dark:hover:bg-slate-800/60"
                                                             }`}
                                                     >
                                                         {subItem.label}
@@ -600,7 +673,7 @@ const Layout: React.FC = () => {
                     </nav>
 
                     {/* Logout */}
-                    {/* <div className="p-4 border-t border-gray-100 dark:border-slate-800 shrink-0">
+                    {/* <div className="p-4 border-t border-slate-100 dark:border-slate-800 shrink-0">
                         <button
                             className={`w-full flex items-center gap-3 px-4 py-3 text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-colors ${isCollapsed ? "justify-center" : ""}`}
                             onClick={handleLogout}
@@ -614,7 +687,7 @@ const Layout: React.FC = () => {
 
                 {/* Content */}
                 <div className="flex-1 min-w-0 overflow-y-auto" ref={contentRef}>
-                    <main className="p-8 max-w-[1400px] w-full mx-auto">
+                    <main className="p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto">
                         <Outlet />
                     </main>
                 </div>

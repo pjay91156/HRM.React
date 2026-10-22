@@ -1,5 +1,5 @@
 import api from "./api";
-import { type DashboardResponse,type HeadcountChart } from "../models/Dashboard";
+import { type DashboardResponse, type HeadcountChart, type TodayAttendance, type PendingApprovals } from "../models/Dashboard";
 
 
 export const getDashboard = async (): Promise<DashboardResponse> => {
@@ -16,5 +16,13 @@ export const getDepartmentChart = async () => {
     );
 
     return response.data;
+};
+export const getTodayAttendance = async (): Promise<TodayAttendance> => {
+    const response = await api.get("dashboard/today-attendance");
+    return response.data.data;
+};
+export const getPendingApprovals = async (): Promise<PendingApprovals> => {
+    const response = await api.get("dashboard/pending-approvals");
+    return response.data.data;
 };
 

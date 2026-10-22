@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import profileService from "../../services/profileService";
-import Loader from "../common/Loader";
+import { Button, FormField, Input, Modal } from "../ui";
 
 interface ChangePasswordModalProps {
     isOpen: boolean;
@@ -24,8 +24,6 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
             setSuccess(false);
         }
     }, [isOpen]);
-
-    if (!isOpen) return null;
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
@@ -88,100 +86,71 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="relative w-full max-w-md rounded-xl bg-white dark:bg-slate-900 shadow-xl">
-
-                <div className="flex items-center justify-between p-6 pb-4 border-b border-gray-100 dark:border-slate-800">
-                    <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">Change Password</h2>
-                    <button type="button" onClick={onClose} className="text-gray-400 dark:text-slate-500 hover:text-gray-600">✕</button>
-                </div>
-
-                {success ? (
-                    <div className="p-6 space-y-5">
-                        <p className="text-sm text-gray-700 dark:text-slate-300">
-                            Your password has been changed successfully. You've been logged out of your other sessions/devices.
-                        </p>
-                        <div className="flex justify-end">
-                            <button
-                                type="button"
-                                onClick={onClose}
-                                className="rounded-lg bg-[#6C63FF] hover:bg-[#5B52F5] px-5 py-2.5 text-sm font-medium text-white"
-                            >
-                                Done
-                            </button>
-                        </div>
-                    </div>
+        <Modal
+            isOpen={isOpen}
+            onClose={onClose}
+            title="Change Password"
+            size="sm"
+            footer={
+                success ? (
+                    <Button variant="primary" onClick={onClose}>
+                        Done
+                    </Button>
                 ) : (
-                    <form onSubmit={handleSubmit}>
-                        <div className="p-6 space-y-4">
+                    <>
+                        <Button variant="secondary" onClick={onClose}>
+                            Cancel
+                        </Button>
+                        <Button variant="primary" onClick={handleSubmit} isLoading={saving}>
+                            Change Password
+                        </Button>
+                    </>
+                )
+            }
+        >
+            {success ? (
+                <p className="text-sm text-slate-700 dark:text-slate-300">
+                    Your password has been changed successfully. You've been logged out of your other sessions/devices.
+                </p>
+            ) : (
+                <form onSubmit={handleSubmit} className="space-y-4">
 
-                            <div>
-                                <label className="block text-sm font-semibold mb-1">
-                                    Current Password <span className="text-red-500">*</span>
-                                </label>
-                                <input
-                                    type="password"
-                                    name="currentPassword"
-                                    value={formData.currentPassword}
-                                    onChange={handleChange}
-                                    className={`w-full rounded-lg border px-4 py-2.5 text-sm bg-gray-50 dark:bg-slate-950 ${errors.currentPassword ? "border-red-500" : "border-gray-200 dark:border-slate-700"}`}
-                                />
-                                {errors.currentPassword && <p className="text-red-500 text-sm mt-1">{errors.currentPassword}</p>}
-                            </div>
+                    <FormField label="Current Password" required error={errors.currentPassword}>
+                        <Input
+                            type="password"
+                            name="currentPassword"
+                            value={formData.currentPassword}
+                            onChange={handleChange}
+                            error={!!errors.currentPassword}
+                        />
+                    </FormField>
 
-                            <div>
-                                <label className="block text-sm font-semibold mb-1">
-                                    New Password <span className="text-red-500">*</span>
-                                </label>
-                                <input
-                                    type="password"
-                                    name="newPassword"
-                                    value={formData.newPassword}
-                                    onChange={handleChange}
-                                    className={`w-full rounded-lg border px-4 py-2.5 text-sm bg-gray-50 dark:bg-slate-950 ${errors.newPassword ? "border-red-500" : "border-gray-200 dark:border-slate-700"}`}
-                                />
-                                {errors.newPassword && <p className="text-red-500 text-sm mt-1">{errors.newPassword}</p>}
-                            </div>
+                    <FormField label="New Password" required error={errors.newPassword}>
+                        <Input
+                            type="password"
+                            name="newPassword"
+                            value={formData.newPassword}
+                            onChange={handleChange}
+                            error={!!errors.newPassword}
+                        />
+                    </FormField>
 
-                            <div>
-                                <label className="block text-sm font-semibold mb-1">
-                                    Confirm New Password <span className="text-red-500">*</span>
-                                </label>
-                                <input
-                                    type="password"
-                                    name="confirmPassword"
-                                    value={formData.confirmPassword}
-                                    onChange={handleChange}
-                                    className={`w-full rounded-lg border px-4 py-2.5 text-sm bg-gray-50 dark:bg-slate-950 ${errors.confirmPassword ? "border-red-500" : "border-gray-200 dark:border-slate-700"}`}
-                                />
-                                {errors.confirmPassword && <p className="text-red-500 text-sm mt-1">{errors.confirmPassword}</p>}
-                            </div>
+                    <FormField label="Confirm New Password" required error={errors.confirmPassword}>
+                        <Input
+                            type="password"
+                            name="confirmPassword"
+                            value={formData.confirmPassword}
+                            onChange={handleChange}
+                            error={!!errors.confirmPassword}
+                        />
+                    </FormField>
 
-                            {submitError && (
-                                <p className="text-red-500 text-sm">{submitError}</p>
-                            )}
-                        </div>
-
-                        <div className="flex justify-end space-x-3 p-6 border-t border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-b-xl">
-                            <button
-                                type="button"
-                                onClick={onClose}
-                                className="rounded-lg border border-gray-300 dark:border-slate-600 px-5 py-2.5 text-sm font-medium bg-white dark:bg-slate-900 hover:bg-gray-50 dark:hover:bg-slate-800"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                type="submit"
-                                disabled={saving}
-                                className="rounded-lg bg-[#6C63FF] hover:bg-[#5B52F5] px-5 py-2.5 text-sm font-medium text-white disabled:opacity-60"
-                            >
-                                {saving ? <Loader size="sm" /> : "Change Password"}
-                            </button>
-                        </div>
-                    </form>
-                )}
-            </div>
-        </div>
+                    {submitError && (
+                        <p className="text-rose-500 text-sm">{submitError}</p>
+                    )}
+                </form>
+            )}
+        </Modal>
     );
 };
 

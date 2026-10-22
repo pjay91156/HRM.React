@@ -1,5 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import leaveRequestService from "../services/leaveRequestService";
+import holidayService from "../services/holidayService";
+import { type HolidayResponse } from "../models/Holiday";
+import { Button, Card, PageHeader, Select } from "../components/ui";
+
+// Local yyyy-mm-dd key, so API date strings and calendar cells compare without timezone shifts
+const toDateKey = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 interface TeamLeaveCalendarResponse {
   leaveRequestId: string;
@@ -14,7 +21,8 @@ interface TeamLeaveCalendarResponse {
 const TeamLeaveCalendar: React.FC = () => {
   const [leaves, setLeaves] = useState<TeamLeaveCalendarResponse[]>([]);
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [leaveTypeFilter, setLeaveTypeFilter] = useState("All");
+  const [leaveTypeFilter] = useState("All");
+  const [holidays, setHolidays] = useState<HolidayResponse[]>([]);
 
   useEffect(() => { loadCalendar(); }, []);
 
@@ -26,25 +34,39 @@ const TeamLeaveCalendar: React.FC = () => {
   const { year, month, days, firstDay } = useMemo(() => {
     const y = currentDate.getFullYear();
     const m = currentDate.getMonth();
-    return { 
-        year: y, 
-        month: m, 
-        days: new Date(y, m + 1, 0).getDate(), 
-        firstDay: new Date(y, m, 1).getDay() 
+    return {
+        year: y,
+        month: m,
+        days: new Date(y, m + 1, 0).getDate(),
+        firstDay: new Date(y, m, 1).getDay()
     };
   }, [currentDate]);
+
+  useEffect(() => {
+    const loadHolidays = async () => {
+      try {
+        const response = await holidayService.getHolidays({ year });
+        if (response.success) setHolidays(response.data ?? []);
+      } catch (error) {
+        console.error(error);
+      }
+    };
+    loadHolidays();
+  }, [year]);
+
+  const holidayMap = useMemo(() => {
+    const map = new Map<string, HolidayResponse>();
+    holidays
+      .filter(h => h.isActive)
+      .forEach(h => map.set(h.holidayDate.slice(0, 10), h));
+    return map;
+  }, [holidays]);
 
   const calendarCells = useMemo(() => {
     const arr: (Date | null)[] = Array(firstDay).fill(null);
     for (let i = 1; i <= days; i++) arr.push(new Date(year, month, i));
     return arr;
   }, [year, month, days, firstDay]);
-
-  const leaveCounts = useMemo(() => ({
-    sick: leaves.filter(l => l.leaveType === "Sick Leave").length,
-    casual: leaves.filter(l => l.leaveType === "Casual Leave").length,
-    earned: leaves.filter(l => l.leaveType === "Earned Leave").length,
-  }), [leaves]);
 
   const getLeaveTheme = (type: string) => {
     switch (type) {
@@ -55,47 +77,40 @@ const TeamLeaveCalendar: React.FC = () => {
     }
   };
 
-  const SelectInput = ({ children, value, onChange }: any) => (
-    <div className="relative">
-      <select 
-        className="appearance-none bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-sm rounded-lg px-4 py-2 pr-8 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
-        value={value} onChange={onChange}
-      >
-        {children}
-      </select>
-      <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-        <svg className="w-4 h-4 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"/></svg>
-      </div>
-    </div>
-  );
-
   return (
-    <div className="p-8 max-w-[1400px] mx-auto bg-slate-50 dark:bg-slate-950 min-h-screen">
-      
-      
-
-      {/* Header Controls */}
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-xl font-bold text-slate-800 dark:text-slate-200">Leave Calendar</h1>
-        <div className="flex gap-3">
-          <button 
-            onClick={() => setCurrentDate(new Date())}
-            className="px-4 py-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-sm font-medium rounded-lg shadow-sm hover:bg-gray-50 dark:hover:bg-slate-800 transition-all"
-          >
-            Today
-          </button>
-          <SelectInput value={month} onChange={(e: any) => setCurrentDate(new Date(year, parseInt(e.target.value), 1))}>
-            {Array.from({length: 12}, (_, i) => <option key={i} value={i}>{new Date(0, i).toLocaleString('default', { month: 'long' })}</option>)}
-          </SelectInput>
-          <SelectInput value={year} onChange={(e: any) => setCurrentDate(new Date(parseInt(e.target.value), month, 1))}>
-            {[2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
-          </SelectInput>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Leave Calendar"
+        actions={
+          <div className="flex gap-3">
+            <Button variant="secondary" size="sm" onClick={() => setCurrentDate(new Date())}>
+              Today
+            </Button>
+            <div className="w-36">
+              <Select
+                value={month}
+                onChange={(e) => setCurrentDate(new Date(year, parseInt(e.target.value), 1))}
+              >
+                {Array.from({ length: 12 }, (_, i) => (
+                  <option key={i} value={i}>{new Date(0, i).toLocaleString('default', { month: 'long' })}</option>
+                ))}
+              </Select>
+            </div>
+            <div className="w-24">
+              <Select
+                value={year}
+                onChange={(e) => setCurrentDate(new Date(parseInt(e.target.value), month, 1))}
+              >
+                {[2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
+              </Select>
+            </div>
+          </div>
+        }
+      />
 
       {/* Calendar Grid */}
-      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-sm">
-        <div className="grid grid-cols-7 border-b border-gray-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+      <Card padding="none" className="overflow-hidden">
+        <div className="grid grid-cols-7 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
           {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map(d => (
             <div key={d} className="py-3 text-center text-[10px] font-bold text-slate-400 dark:text-slate-500 tracking-widest">{d}</div>
           ))}
@@ -103,16 +118,25 @@ const TeamLeaveCalendar: React.FC = () => {
         <div className="grid grid-cols-7">
           {calendarCells.map((date, i) => {
             const isToday = date?.toDateString() === new Date().toDateString();
+            const dateKey = date ? toDateKey(date) : "";
+            const holiday = date ? holidayMap.get(dateKey) : undefined;
+            const isWeekend = date ? date.getDay() === 0 || date.getDay() === 6 : false;
+            const isWorkingDay = !!date && !isWeekend && !holiday;
             return (
-              <div key={i} className={`h-[80px] border-r border-b border-gray-100 dark:border-slate-800 p-1.5 transition-colors ${isToday ? 'bg-blue-50/50' : 'bg-white dark:bg-slate-900'}`}>
+              <div key={i} className={`h-[80px] border-r border-b border-slate-100 dark:border-slate-800 p-1.5 transition-colors ${isToday ? 'bg-primary-50/50 dark:bg-primary-500/10' : 'bg-white dark:bg-slate-900'}`}>
                 {date && (
                   <>
-                    <div className={`text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full mb-1 ${isToday ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-400'}`}>
+                    <div className={`text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full mb-1 ${isToday ? 'bg-primary-600 text-white' : 'text-slate-600 dark:text-slate-400'}`}>
                       {date.getDate()}
                     </div>
+                    {holiday && (
+                      <div title={holiday.name} className="px-1.5 py-0.5 text-[9px] font-medium rounded truncate text-slate-500 dark:text-slate-400">
+                        {holiday.name}
+                      </div>
+                    )}
                     <div className="space-y-0.5 overflow-y-auto max-h-[50px] [&::-webkit-scrollbar]:hidden">
-                      {leaves
-                        .filter(l => (leaveTypeFilter === "All" || l.leaveType === leaveTypeFilter) && date >= new Date(l.fromDate) && date <= new Date(l.toDate))
+                      {isWorkingDay && leaves
+                        .filter(l => (leaveTypeFilter === "All" || l.leaveType === leaveTypeFilter) && dateKey >= l.fromDate.slice(0, 10) && dateKey <= l.toDate.slice(0, 10))
                         .map(l => {
                           const isHalfDay = l.leaveDuration === 2;
                           return (
@@ -137,14 +161,16 @@ const TeamLeaveCalendar: React.FC = () => {
             );
           })}
         </div>
-      </div>
+      </Card>
 
       {/* Legend Footer */}
-      <div className="flex gap-6 mt-6 p-4 bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-400 shadow-sm">
-        <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-400"></span> Sick Leave</div>
-        <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Casual Leave</div>
-        <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Earned Leave</div>
-      </div>
+      <Card padding="sm">
+        <div className="flex gap-6 text-[11px] font-medium text-slate-600 dark:text-slate-400">
+          <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-400"></span> Sick Leave</div>
+          <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Casual Leave</div>
+          <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Earned Leave</div>
+        </div>
+      </Card>
     </div>
   );
 };

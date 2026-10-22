@@ -10,6 +10,7 @@ import { FormProvider, useForm } from "react-hook-form";
 import { type CompanyInformation } from "../models/CompanyInformation";
 import companyInformationService from "../services/companyInformationService";
 import Loader from "../components/common/Loader";
+import { Button, PageHeader } from "../components/ui";
 
 const emptyValues: CompanyInformation = {
     logo: null,
@@ -165,54 +166,34 @@ const CompanyInformationPage = () => {
             <form onSubmit={handleSubmit(onSubmit)}>
                 <div className="space-y-6">
 
-                    {/* Header */}
-
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-
-                        <div>
-
-                            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                                Company Information
-                            </h1>
-
-                            <p className="text-gray-500 dark:text-slate-400 mt-1">
-                                Manage your organization's profile and business information.
-                            </p>
-
-                        </div>
-
-                        <div className="flex gap-3">
-
-                            <button
-                                type="button"
-                                onClick={() => reset(getValues())}
-                                disabled={saving}
-                                className="inline-flex items-center gap-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 px-4 py-2.5 rounded-xl text-sm font-medium transition-all disabled:opacity-60"
-                            >
-                                Cancel
-                            </button>
-
-                            <button type="submit"
-                                disabled={saving}
-                                className="inline-flex items-center justify-center gap-2 bg-[#6C63FF] hover:bg-[#5B52F5] text-white text-sm font-medium px-4 py-2.5 rounded-xl transition-colors duration-150 shadow-sm disabled:opacity-60"
-
-                            >
-                                {saving && <Loader size="sm" />}
-                                {saving ? "Saving..." : "Save Changes"}
-                            </button>
-
-                        </div>
-
-                    </div>
+                    <PageHeader
+                        title="Company Information"
+                        description="Manage your organization's profile and business information."
+                        actions={
+                            <>
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    onClick={() => reset(getValues())}
+                                    disabled={saving}
+                                >
+                                    Cancel
+                                </Button>
+                                <Button type="submit" variant="primary" isLoading={saving}>
+                                    {saving ? "Saving..." : "Save Changes"}
+                                </Button>
+                            </>
+                        }
+                    />
 
                     {loadError && (
-                        <div className="rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+                        <div className="rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-4 py-3 text-sm text-rose-600 dark:text-rose-400">
                             {loadError}
                         </div>
                     )}
 
                     {saveError && (
-                        <div className="rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+                        <div className="rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-4 py-3 text-sm text-rose-600 dark:text-rose-400">
                             {saveError}
                         </div>
                     )}
@@ -229,7 +210,7 @@ const CompanyInformationPage = () => {
                     <AddressCard />
                     <BusinessSettingsCard />
                     <CompanyDescriptionCard />
-                    {/* <SecuritySettingsCard /> */}
+                    { <SecuritySettingsCard /> }
                 </div>
             </form>
 

@@ -7,11 +7,22 @@ import {
     ArrowUpRight
 } from "lucide-react";
 
-import Loader from "../components/common/Loader"
-import { getDashboard, getHeadcountTrend } from "../services/dashboardService";
-import { type DashboardResponse, type HeadcountChart } from "../models/Dashboard";
+import { getDashboard, getHeadcountTrend, getTodayAttendance, getPendingApprovals } from "../services/dashboardService";
+import holidayService from "../services/holidayService";
+import profileService from "../services/profileService";
+import {
+    type DashboardResponse,
+    type HeadcountChart,
+    type TodayAttendance,
+    type PendingApprovals
+} from "../models/Dashboard";
+import { type HolidayResponse } from "../models/Holiday";
 import HeadcountTrendChart from "../components/dashboard/HeadcountTrendChart";
 import DepartmentChart from "../components/dashboard/departmentChart";
+import TodayAttendanceCard from "../components/dashboard/TodayAttendanceCard";
+import PendingApprovalsCard from "../components/dashboard/PendingApprovalsCard";
+import UpcomingHolidaysCard from "../components/dashboard/UpcomingHolidaysCard";
+import SkeletonCard from "../components/dashboard/SkeletonCard";
 
 const Dashboard: React.FC = () => {
 
@@ -21,6 +32,13 @@ const Dashboard: React.FC = () => {
         useState<DashboardResponse | null>(null);
     const [headcountTrend, setHeadcountTrend] =
         useState<HeadcountChart[]>([]);
+    const [todayAttendance, setTodayAttendance] =
+        useState<TodayAttendance | null>(null);
+    const [pendingApprovals, setPendingApprovals] =
+        useState<PendingApprovals | null>(null);
+    const [upcomingHolidays, setUpcomingHolidays] =
+        useState<HolidayResponse[]>([]);
+    const [firstName, setFirstName] = useState("");
 
     useEffect(() => {
 
@@ -28,13 +46,31 @@ const Dashboard: React.FC = () => {
 
             try {
 
-                const [dashboardResponse, trendResponse] = await Promise.all([
+                const [
+                    dashboardResponse,
+                    trendResponse,
+                    attendanceResponse,
+                    approvalsResponse,
+                    holidaySummaryResponse,
+                    profileResponse
+                ] = await Promise.all([
                     getDashboard(),
-                    getHeadcountTrend()
+                    getHeadcountTrend(),
+                    getTodayAttendance(),
+                    getPendingApprovals(),
+                    holidayService.getDashboardSummary(new Date().getFullYear()),
+                    profileService.getMyProfile()
                 ]);
 
                 setDashboard(dashboardResponse);
                 setHeadcountTrend(trendResponse);
+                setTodayAttendance(attendanceResponse);
+                setPendingApprovals(approvalsResponse);
+                setUpcomingHolidays(holidaySummaryResponse?.data?.upcomingHolidays ?? []);
+
+                if (profileResponse?.success) {
+                    setFirstName(profileResponse.data?.firstName ?? "");
+                }
 
             }
             catch (error) {
@@ -86,26 +122,20 @@ const Dashboard: React.FC = () => {
 
     return (
 
-        <div className="relative w-full min-h-screen bg-slate-50 dark:bg-slate-950 p-6 font-sans">
-            {/* ✅ FIXED: Switched absolute to fixed to center the loader over the entire browser viewport */}
-            {loading && (
-                <div className="fixed inset-0 z-50 bg-white/50 dark:bg-slate-950/60 backdrop-blur-[1px] flex items-center justify-center">
-                    <Loader />
-                </div>
-            )}
+        <div className="space-y-6">
 
             {/* --- WELCOME BANNER --- */}
-            <div className="relative w-full rounded-2xl bg-gradient-to-r from-violet-600 via-indigo-600 to-purple-600 p-6 md:p-8 text-white shadow-md flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6 overflow-hidden">
+            <div className="relative w-full rounded-xl bg-primary-600 p-6 md:p-8 text-white shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4 overflow-hidden">
 
                 <div className="absolute right-0 top-0 w-64 h-64 bg-white/5 rounded-full blur-2xl pointer-events-none" />
 
                 <div>
-                    <p className="text-xs font-medium text-indigo-100 opacity-90 mb-1">
+                    <p className="text-xs font-medium text-primary-100 opacity-90 mb-1">
                         {currentDate}
                     </p>
 
                     <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-                        {greeting}, Admin
+                        {greeting}{firstName ? `, ${firstName}` : ""}
                     </h1>
                 </div>
 
@@ -120,7 +150,7 @@ const Dashboard: React.FC = () => {
                         </div>
 
                         <div>
-                            <p className="text-[10px] text-indigo-200 block">
+                            <p className="text-[10px] text-primary-100 block">
                                 Employees
                             </p>
 
@@ -140,7 +170,7 @@ const Dashboard: React.FC = () => {
                         </div>
 
                         <div>
-                            <p className="text-[10px] text-indigo-200 block">
+                            <p className="text-[10px] text-primary-100 block">
                                 Departments
                             </p>
 
@@ -160,7 +190,7 @@ const Dashboard: React.FC = () => {
                         </div>
 
                         <div>
-                            <p className="text-[10px] text-indigo-200 block">
+                            <p className="text-[10px] text-primary-100 block">
                                 Designations
                             </p>
 
@@ -177,114 +207,151 @@ const Dashboard: React.FC = () => {
 
             {/* --- MAIN METRIC GRID --- */}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-                {/* Total Employees Card */}
+            {loading ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                        <SkeletonCard key={i} lines={2} />
+                    ))}
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    {/* Total Employees Card */}
 
-                <div className="relative overflow-hidden rounded-2xl bg-[#7B57F2] p-6 text-white shadow-sm transition-transform duration-200 hover:scale-[1.01]">
+                    <div className="relative overflow-hidden rounded-xl bg-primary-600 p-6 text-white shadow-sm transition-transform duration-200 hover:scale-[1.01]">
 
-                    <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full" />
+                        <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full" />
 
-                    <div className="mb-4 inline-flex p-3 bg-white/15 rounded-xl">
-                        <Users size={22} />
+                        <div className="mb-4 inline-flex p-3 bg-white/15 rounded-xl">
+                            <Users size={22} />
+                        </div>
+
+                        <p className="text-xs font-medium text-white/80">
+                            Total Employees
+                        </p>
+
+                        <p className="text-4xl font-bold my-1">
+                            {stats.totalEmployees}
+                        </p>
+
+                        <div className="flex items-center gap-1 text-[11px] text-white/90 mt-2">
+                            <ArrowUpRight size={14} />
+                            <span>Total Active Employees</span>
+                        </div>
+
                     </div>
 
-                    <p className="text-xs font-medium text-white/80">
-                        Total Employees
-                    </p>
+                    {/* Departments Card */}
 
-                    <p className="text-4xl font-bold my-1">
-                        {stats.totalEmployees}
-                    </p>
+                    <div className="relative overflow-hidden rounded-xl bg-sky-500 p-6 text-white shadow-sm transition-transform duration-200 hover:scale-[1.01]">
 
-                    <div className="flex items-center gap-1 text-[11px] text-white/90 mt-2">
-                        <ArrowUpRight size={14} />
-                        <span>Total Active Employees</span>
+                        <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full" />
+
+                        <div className="mb-4 inline-flex p-3 bg-white/15 rounded-xl">
+                            <Building2 size={22} />
+                        </div>
+
+                        <p className="text-xs font-medium text-white/80">
+                            Departments
+                        </p>
+
+                        <p className="text-4xl font-bold my-1">
+                            {stats.departments}
+                        </p>
+
+                        <div className="flex items-center gap-1 text-[11px] text-white/90 mt-2">
+                            <ArrowUpRight size={14} />
+                            <span>Active Departments</span>
+                        </div>
+
+                    </div>
+
+                    {/* Designations Card */}
+
+                    <div className="relative overflow-hidden rounded-xl bg-emerald-500 p-6 text-white shadow-sm transition-transform duration-200 hover:scale-[1.01]">
+
+                        <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full" />
+
+                        <div className="mb-4 inline-flex p-3 bg-white/15 rounded-xl">
+                            <ShieldAlert size={22} />
+                        </div>
+
+                        <p className="text-xs font-medium text-white/80">
+                            Designations
+                        </p>
+
+                        <p className="text-4xl font-bold my-1">
+                            {stats.designations}
+                        </p>
+
+                        <div className="flex items-center gap-1 text-[11px] text-white/90 mt-2">
+                            <ArrowUpRight size={14} />
+                            <span>Active Designations</span>
+                        </div>
+
+                    </div>
+
+                    {/* Growth Rate Card */}
+
+                    <div className="relative overflow-hidden rounded-xl bg-amber-500 p-6 text-white shadow-sm transition-transform duration-200 hover:scale-[1.01]">
+
+                        <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full" />
+
+                        <div className="mb-4 inline-flex p-3 bg-white/15 rounded-xl">
+                            <TrendingUp size={22} />
+                        </div>
+
+                        <p className="text-xs font-medium text-white/80">
+                            Growth Rate
+                        </p>
+
+                        <p className="text-4xl font-bold my-1">
+                            {stats.growthRate}%
+                        </p>
+
+                        <div className="flex items-center gap-1 text-[11px] text-white/90 mt-2">
+                            <ArrowUpRight size={14} />
+                            <span>YoY Headcount Growth</span>
+                        </div>
+
                     </div>
 
                 </div>
+            )}
 
-                {/* Departments Card */}
+            {/* --- OPERATIONAL WIDGETS --- */}
 
-                <div className="relative overflow-hidden rounded-2xl bg-[#00A1DE] p-6 text-white shadow-sm transition-transform duration-200 hover:scale-[1.01]">
-
-                    <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full" />
-
-                    <div className="mb-4 inline-flex p-3 bg-white/15 rounded-xl">
-                        <Building2 size={22} />
-                    </div>
-
-                    <p className="text-xs font-medium text-white/80">
-                        Departments
-                    </p>
-
-                    <p className="text-4xl font-bold my-1">
-                        {stats.departments}
-                    </p>
-
-                    <div className="flex items-center gap-1 text-[11px] text-white/90 mt-2">
-                        <ArrowUpRight size={14} />
-                        <span>Active Departments</span>
-                    </div>
-
-                </div>
-
-                {/* Designations Card */}
-
-                <div className="relative overflow-hidden rounded-2xl bg-[#00A878] p-6 text-white shadow-sm transition-transform duration-200 hover:scale-[1.01]">
-
-                    <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full" />
-
-                    <div className="mb-4 inline-flex p-3 bg-white/15 rounded-xl">
-                        <ShieldAlert size={22} />
-                    </div>
-
-                    <p className="text-xs font-medium text-white/80">
-                        Designations
-                    </p>
-
-                    <p className="text-4xl font-bold my-1">
-                        {stats.designations}
-                    </p>
-
-                    <div className="flex items-center gap-1 text-[11px] text-white/90 mt-2">
-                        <ArrowUpRight size={14} />
-                        <span>Active Designations</span>
-                    </div>
-
-                </div>
-
-                {/* Growth Rate Card */}
-
-                <div className="relative overflow-hidden rounded-2xl bg-[#FF8000] p-6 text-white shadow-sm transition-transform duration-200 hover:scale-[1.01]">
-
-                    <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full" />
-
-                    <div className="mb-4 inline-flex p-3 bg-white/15 rounded-xl">
-                        <TrendingUp size={22} />
-                    </div>
-
-                    <p className="text-xs font-medium text-white/80">
-                        Growth Rate
-                    </p>
-
-                    <p className="text-4xl font-bold my-1">
-                        {stats.growthRate}%
-                    </p>
-
-                    <div className="flex items-center gap-1 text-[11px] text-white/90 mt-2">
-                        <ArrowUpRight size={14} />
-                        <span>YoY Headcount Growth</span>
-                    </div>
-
-                </div>
-
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {loading ? (
+                    <>
+                        <SkeletonCard />
+                        <SkeletonCard />
+                        <SkeletonCard />
+                    </>
+                ) : (
+                    <>
+                        <TodayAttendanceCard data={todayAttendance} />
+                        <PendingApprovalsCard data={pendingApprovals} />
+                        <UpcomingHolidaysCard holidays={upcomingHolidays} />
+                    </>
+                )}
             </div>
-            
-            <HeadcountTrendChart
-                growthRate={stats.growthRate}
-                chartData={headcountTrend}
-            />
-            <DepartmentChart/>
+
+            {/* --- CHARTS --- */}
+
+            {loading ? (
+                <div className="flex flex-col gap-6">
+                    <SkeletonCard lines={5} className="min-h-[380px]" />
+                    <SkeletonCard lines={5} className="min-h-[380px]" />
+                </div>
+            ) : (
+                <div className="flex flex-col gap-6">
+                    <HeadcountTrendChart
+                        growthRate={stats.growthRate}
+                        chartData={headcountTrend}
+                    />
+                    <DepartmentChart />
+                </div>
+            )}
 
         </div>
 

@@ -1,24 +1,26 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Filter, ChevronDown, CalendarDays, DoorOpen, Clock3 } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 
 import floorService from '../services/floorService';
 import meetingRoomBookingService from '../services/meetingRoomBookingService';
 import { type Floor } from "../models/Floor";
 import { type MeetingRoomBooking } from "../models/MeetingRoomBooking";
-import { formatDate, formatTime, todayIso } from "../utils/datetime";
-import Loader from "../components/common/Loader";
+import { todayIso } from "../utils/datetime";
+import { Button, DatePicker, IconButton, PageHeader } from "../components/ui";
 import { Calendar, Views, dateFnsLocalizer } from "react-big-calendar";
 import type { View } from "react-big-calendar";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import "../css/BookingCalendar.css"
 import * as Tooltip from "@radix-ui/react-tooltip";
 
-
 import {
     format,
     parse,
     startOfWeek,
-    getDay
+    endOfWeek,
+    startOfMonth,
+    endOfMonth,
+    getDay,
 } from "date-fns";
 
 import { enUS } from "date-fns/locale";
@@ -35,6 +37,11 @@ const localizer = dateFnsLocalizer({
     locales,
 });
 
+// Smallest height the calendar is allowed to shrink to on short screens
+const MIN_CALENDAR_HEIGHT = 480;
+// Space kept free below the calendar (matches the layout's bottom padding)
+const CALENDAR_BOTTOM_GAP = 32;
+
 const shiftDate = (date: string, days: number) => {
     const d = new Date(`${date}T00:00:00`);
     d.setDate(d.getDate() + days);
@@ -46,13 +53,33 @@ const BookingCalendar: React.FC = () => {
     const [selectedFloorId, setSelectedFloorId] = useState('');
     const [selectedDate, setSelectedDate] = useState(todayIso());
     const [bookings, setBookings] = useState<MeetingRoomBooking[]>([]);
-    const [loading, setLoading] = useState(false);
     const calendarViews = [
         { label: "Day", value: Views.DAY },
         { label: "Week", value: Views.WEEK },
         { label: "Month", value: Views.MONTH },
     ];
     const [view, setView] = useState<View>(Views.DAY);
+
+    // Size the calendar to fill the rest of the screen so the whole day is visible without scrolling the page
+    const calendarRef = useRef<HTMLDivElement>(null);
+    const [calendarHeight, setCalendarHeight] = useState(MIN_CALENDAR_HEIGHT);
+
+    useLayoutEffect(() => {
+        const updateHeight = () => {
+            const top = calendarRef.current?.getBoundingClientRect().top ?? 0;
+            setCalendarHeight(Math.max(MIN_CALENDAR_HEIGHT, window.innerHeight - top - CALENDAR_BOTTOM_GAP));
+        };
+
+        updateHeight();
+        // Re-measure after the layout resets its scroll position on navigation
+        const frame = requestAnimationFrame(updateHeight);
+        window.addEventListener("resize", updateHeight);
+        return () => {
+            cancelAnimationFrame(frame);
+            window.removeEventListener("resize", updateHeight);
+        };
+    }, []);
+
     useEffect(() => {
         floorService.getFloors().then((res) => setFloors(res.data || [])).catch(console.error);
     }, []);
@@ -60,42 +87,35 @@ const BookingCalendar: React.FC = () => {
     useEffect(() => {
         loadBookings();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedDate, selectedFloorId]);
+    }, [selectedDate, selectedFloorId,view]);
 
     const loadBookings = async () => {
         try {
-            setLoading(true);
+            const current = new Date(`${selectedDate}T00:00:00`);
+        let fromDate = selectedDate;
+        let toDate = selectedDate;
+
+        if (view === Views.WEEK) {
+            fromDate = format(startOfWeek(current), "yyyy-MM-dd");
+            toDate = format(endOfWeek(current), "yyyy-MM-dd");
+        }
+
+        if (view === Views.MONTH) {
+            fromDate = format(startOfMonth(current), "yyyy-MM-dd");
+            toDate = format(endOfMonth(current), "yyyy-MM-dd");
+        }
             const response = await meetingRoomBookingService.getBookings({
                 floorId: selectedFloorId || undefined,
-                fromDate: selectedDate,
-                toDate: selectedDate,
+                fromDate: fromDate,
+                toDate: toDate,
                 status: "Confirmed"
             });
             setBookings(response.data || []);
         } catch (error) {
             console.error("Error loading calendar bookings:", error);
-        } finally {
-            setLoading(false);
         }
     };
 
-    const bookingsByRoom = useMemo(() => {
-        const map = new Map<string, { roomName: string; floorName: string; bookings: MeetingRoomBooking[] }>();
-
-        bookings.forEach((booking) => {
-            if (!map.has(booking.meetingRoomId)) {
-                map.set(booking.meetingRoomId, { roomName: booking.meetingRoomName, floorName: booking.floorName, bookings: [] });
-            }
-            map.get(booking.meetingRoomId)!.bookings.push(booking);
-        });
-
-        return Array.from(map.values())
-            .map((entry) => ({
-                ...entry,
-                bookings: entry.bookings.sort((a, b) => a.startTime.localeCompare(b.startTime))
-            }))
-            .sort((a, b) => a.roomName.localeCompare(b.roomName));
-    }, [bookings]);
     const roomPalette = [
         "#6366F1",
         "#10B981",
@@ -229,38 +249,26 @@ const BookingCalendar: React.FC = () => {
         );
     };
     return (
-        <div className="space-y-6 max-w-[1600px] mx-auto">
-            <div>
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Booking Calendar</h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">See what's booked, room by room, for any day</p>
-            </div>
+        <div className="space-y-6">
+            <PageHeader title="Booking Calendar" description="See what's booked, room by room, for any day" />
 
             <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
-                <div className="flex items-center gap-2 bg-white dark:bg-slate-900 px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
-                    <button
-                        onClick={() => setSelectedDate((d) => shiftDate(d, -1))}
-                        className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
+                <div className="flex items-center gap-2">
+                    <IconButton label="Previous day" onClick={() => setSelectedDate((d) => shiftDate(d, -1))}>
                         <ChevronLeft size={18} />
-                    </button>
-                    <input
-                        type="date"
-                        value={selectedDate}
-                        onChange={(e) => setSelectedDate(e.target.value)}
-                        className="bg-transparent outline-none text-sm font-medium text-slate-700 dark:text-slate-300 px-1"
-                    />
-                    <button
-                        onClick={() => setSelectedDate((d) => shiftDate(d, 1))}
-                        className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
+                    </IconButton>
+                    <div className="w-full md:w-72">
+                        <DatePicker
+                            value={selectedDate}
+                            onChange={(value) => value && setSelectedDate(value)}
+                        />
+                    </div>
+                    <IconButton label="Next day" onClick={() => setSelectedDate((d) => shiftDate(d, 1))}>
                         <ChevronRight size={18} />
-                    </button>
-                    <button
-                        onClick={() => setSelectedDate(todayIso())}
-                        className="ml-1 px-3 py-1.5 rounded-lg text-xs font-medium text-[#6C63FF] hover:bg-indigo-50 dark:hover:bg-indigo-500/10"
-                    >
+                    </IconButton>
+                    <Button variant="secondary" size="sm" onClick={() => setSelectedDate(todayIso())}>
                         Today
-                    </button>
+                    </Button>
                 </div>
 
                 <div className="relative flex items-center bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm min-w-[220px]">
@@ -284,23 +292,17 @@ const BookingCalendar: React.FC = () => {
 
 
             </div>
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-                <div className="inline-flex overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm mb-4">
-                    {calendarViews.map((item, index) => (
-                        <button
+            <div ref={calendarRef} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                <div className="flex gap-2 p-3">
+                    {calendarViews.map((item) => (
+                        <Button
                             key={item.value}
+                            size="sm"
+                            variant={view === item.value ? "primary" : "secondary"}
                             onClick={() => setView(item.value)}
-                            className={`
-                px-5 py-2 text-sm font-medium transition-colors
-                ${view === item.value
-                                    ? "bg-indigo-600 text-white"
-                                    : "bg-white text-slate-700 hover:bg-slate-50"
-                                }
-                ${index !== calendarViews.length - 1 ? "border-r border-slate-200" : ""}
-            `}
                         >
                             {item.label}
-                        </button>
+                        </Button>
                     ))}
                 </div>
 
@@ -354,7 +356,8 @@ const BookingCalendar: React.FC = () => {
                             setSelectedDate(format(date, "yyyy-MM-dd"))
                         }
                         style={{
-                            height: 750
+                            // The view buttons row (≈56px) sits above the calendar inside the same card
+                            height: calendarHeight - 56
                         }}
                     />
                 </Tooltip.Provider>

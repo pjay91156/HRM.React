@@ -27,6 +27,7 @@ import PerformanceSkill from "../pages/PerformanceSkill";
 import Review from "../pages/Review";
 import MyTeamReview from "../pages/MyTeamReview";
 import Reports from "../pages/Reports";
+import ActivityLogs from "../pages/ActivityLogs";
 import Floor from "../pages/Floor";
 import MeetingRoomAmenity from "../pages/MeetingRoomAmenity";
 import MeetingRoom from "../pages/MeetingRoom";
@@ -36,6 +37,17 @@ import BookingCalendar from "../pages/BookingCalendar";
 import BookingReport from "../pages/BookingReport";
 import CompanyDocuments from "../pages/CompanyDocuments";
 import CompanyInformationPage from "../pages/CompanyInformationPage";
+import AIAssistantPage from "../pages/AIAssistantPage";
+import Course from "../pages/Course";
+import CourseDetails from "../pages/CourseDetails";
+import ModuleQuiz from "../pages/ModuleQuiz";
+import Learning from "../pages/Learning";
+import LearningCourse from "../pages/LearningCourse";
+import LearningModule from "../pages/LearningModule";
+import Holidays from "../pages/Holidays";
+import AddHoliday from "../pages/AddHoliday";
+import HolidayDetails from "../pages/HolidayDetails";
+import HolidayCalendar from "../pages/HolidayCalendar";
 
 export default function AppRoutes() {
   return (
@@ -51,6 +63,13 @@ export default function AppRoutes() {
         <Route path="/employees" element={<Employee />} />
         <Route path="/departments" element={<Departament />} />
         <Route path="/designations" element={<Designation />} />
+        <Route path="/courses" element={<Course />} />
+        <Route path="/courses/:courseId" element={<CourseDetails />} />
+        <Route path="/courses/:courseId/modules/:moduleId/quiz" element={<ModuleQuiz />} />
+        <Route path="/courses/:courseId/final-quiz" element={<ModuleQuiz />} />
+        <Route path="/learning" element={<Learning />} />
+        <Route path="/learning/:courseId" element={<LearningCourse />} />
+        <Route path="/learning/:courseId/modules/:moduleId" element={<LearningModule />} />
         <Route path="/myteam" element={<MyTeam />} />
         <Route path="/leave-types" element={<LeaveTypes />} />
         <Route path="/leave-request" element={<LeaveRequest />} />
@@ -70,6 +89,7 @@ export default function AppRoutes() {
             <Route path="/review" element={<Review />} />
             <Route path="/my-team-review" element={<MyTeamReview />} />
             <Route path="/reports" element={<Reports />} />
+            <Route path="/activity-logs" element={<ActivityLogs />} />
             <Route path="/company-documents" element={<CompanyDocuments />} />
             <Route path="/meeting-room/floors" element={<Floor />} />
             <Route path="/meeting-room/amenities" element={<MeetingRoomAmenity />} />
@@ -79,6 +99,12 @@ export default function AppRoutes() {
             <Route path="/meeting-room/calendar" element={<BookingCalendar />} />
             <Route path="/meeting-room/report" element={<BookingReport />} />
             <Route path="/company-information" element={<CompanyInformationPage />} />
+            <Route path="/ai-assistant" element={<AIAssistantPage />} />
+            <Route path="/holiday-management/holidays" element={<Holidays />} />
+            <Route path="/holiday-management/holidays/add" element={<AddHoliday />} />
+            <Route path="/holiday-management/holidays/:id" element={<HolidayDetails />} />
+            <Route path="/holiday-management/holidays/:id/edit" element={<AddHoliday />} />
+            <Route path="/holiday-management/calendar" element={<HolidayCalendar />} />
       </Route>
     </Routes>
   );

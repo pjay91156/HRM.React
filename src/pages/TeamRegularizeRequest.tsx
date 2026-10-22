@@ -5,9 +5,6 @@ import {
   CheckCircle,
   XCircle,
   Eye,
-  CalendarDays,
-  Sparkles,
-  Filter,
 } from "lucide-react";
 
 import {
@@ -17,12 +14,36 @@ import {
 } from "../services/regularizeAttendanceService";
 import type { ManagerPendingRegularizationResponse, RegularizationDetailsResponse } from "../models/RegularizeAttendance";
 import Loader from "../components/common/Loader";
+import {
+  PageHeader,
+  Input,
+  Select,
+  IconButton,
+  Button,
+  FormField,
+  Textarea,
+  StatusBadge,
+  TableContainer,
+  Table,
+  THead,
+  TH,
+  TBody,
+  TR,
+  TD,
+  TableLoadingOverlay,
+  EmptyState,
+  Pagination,
+  Modal,
+} from "../components/ui";
+
+const PAGE_SIZE = 10;
 
 const TeamLeaveRequests: React.FC = () => {
   const [requests, setRequests] = useState<ManagerPendingRegularizationResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("Pending");
+  const [page, setPage] = useState(1);
   const [selectedRequest, setSelectedRequest] = useState<ManagerPendingRegularizationResponse | null>(null);
   const [actionType, setActionType] = useState<"approve" | "reject">("approve");
   const [comments, setComments] = useState("");
@@ -41,6 +62,10 @@ const TeamLeaveRequests: React.FC = () => {
   useEffect(() => {
     loadData();
   }, []);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, status]);
 
   const loadData = async () => {
     setLoading(true);
@@ -172,403 +197,333 @@ const TeamLeaveRequests: React.FC = () => {
     });
   }, [requests, search, status]);
 
+  const paginated = useMemo(
+    () => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filtered, page]
+  );
+
   const summary = useMemo(() => ({
     pending: requests.filter((x) => x.status === "Pending").length,
     approved: requests.filter((x) => x.status === "Approved").length,
     rejected: requests.filter((x) => x.status === "Rejected").length,
   }), [requests]);
 
-  const getStatusBadge = (statusValue: string) => {
-    const normalized = statusValue.toLowerCase();
-    if (normalized === "approved") {
-      return "bg-emerald-50 text-emerald-700 border border-emerald-200";
-    }
-    if (normalized === "rejected") {
-      return "bg-rose-50 text-rose-700 border border-rose-200";
-    }
-    return "bg-amber-50 text-amber-700 border border-amber-200";
-  };
-
-  const getInitials = (name: string) => {
-    const parts = name.split(" ").filter(Boolean);
-    if (parts.length === 0) return "U";
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  };
-
-  const getActionBadge = (changeType: string) => {
-    switch (changeType.toLowerCase()) {
-      case "add":
-        return "bg-emerald-50 text-emerald-700 border border-emerald-200";
-      case "delete":
-        return "bg-rose-50 text-rose-700 border border-rose-200";
-      default:
-        return "bg-amber-50 text-amber-700 border border-amber-200";
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 lg:p-8">
-      <div className="mx-auto max-w-7xl space-y-6">
-        <div className="flex flex-col gap-4 rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-sm lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-sm font-medium text-indigo-600">
-              <Sparkles size={16} />
-              Attendance Regularization Requests
-            </div>
-            <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Review and act on team regularization requests</h1>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Track attendance changes, review employee reasons, and approve or reject requests in one place.</p>
-          </div>
-          <div className="rounded-2xl bg-slate-50 dark:bg-slate-950 px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
-            <div className="flex items-center gap-2"><CalendarDays size={16} className="text-indigo-500" /> Today’s review queue</div>
-            <div className="mt-1 font-semibold text-slate-900 dark:text-slate-100">{summary.pending} pending approvals</div>
-          </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Review and act on team regularization requests"
+        description="Track attendance changes, review employee reasons, and approve or reject requests in one place."
+      />
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <div className="rounded-xl border border-amber-200 dark:border-amber-500/20 bg-amber-50 dark:bg-amber-500/10 p-4 shadow-sm">
+          <div className="text-sm font-medium text-amber-700 dark:text-amber-400">Pending</div>
+          <div className="mt-2 text-2xl font-semibold text-amber-900 dark:text-amber-300">{summary.pending}</div>
         </div>
-
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm">
-            <div className="text-sm font-medium text-amber-700">Pending</div>
-            <div className="mt-2 text-2xl font-semibold text-amber-900">{summary.pending}</div>
-          </div>
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
-            <div className="text-sm font-medium text-emerald-700">Approved</div>
-            <div className="mt-2 text-2xl font-semibold text-emerald-900">{summary.approved}</div>
-          </div>
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 shadow-sm">
-            <div className="text-sm font-medium text-rose-700">Rejected</div>
-            <div className="mt-2 text-2xl font-semibold text-rose-900">{summary.rejected}</div>
-          </div>
+        <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/20 bg-emerald-50 dark:bg-emerald-500/10 p-4 shadow-sm">
+          <div className="text-sm font-medium text-emerald-700 dark:text-emerald-400">Approved</div>
+          <div className="mt-2 text-2xl font-semibold text-emerald-900 dark:text-emerald-300">{summary.approved}</div>
         </div>
-
-        <div className="rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm">
-          <div className="flex flex-col gap-3 border-b border-slate-200 dark:border-slate-700 p-4 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Regularization queue</h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400">Review employee attendance adjustments and take action quickly.</p>
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="relative w-full sm:w-72">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 dark:text-slate-500" />
-                <input
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-indigo-500 focus:bg-white"
-                  placeholder="Search employee or reason"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-
-              <div className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-600 dark:text-slate-400">
-                <Filter size={16} className="text-slate-400 dark:text-slate-500" />
-                <select
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value)}
-                  className="bg-transparent outline-none"
-                >
-                  <option value="Pending">Pending</option>
-                  <option value="Approved">Approved</option>
-                  <option value="Rejected">Rejected</option>
-                  <option value="">All</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {loading ? (
-            <div className="flex min-h-[220px] items-center justify-center"><Loader /></div>
-          ) : filtered.length === 0 ? (
-            <div className="flex min-h-[220px] items-center justify-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 m-4 text-sm text-slate-500 dark:text-slate-400">
-              No regularization requests found.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-left">
-                <thead className="bg-slate-50 dark:bg-slate-950">
-                  <tr>
-                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Employee</th>
-                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Attendance Date</th>
-                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Requested On</th>
-                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Changes</th>
-                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Reason</th>
-                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Status</th>
-                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
-                  {filtered.map((item) => (
-                    <tr key={item.attendanceId} className="hover:bg-slate-50/80">
-                      <td className="px-4 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-indigo-600">
-                            <User size={16} />
-                          </div>
-                          <div>
-                            <div className="font-medium text-slate-900 dark:text-slate-100">{item.employeeName}</div>
-                            <div className="text-sm text-slate-500 dark:text-slate-400">{item.employeeCode}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-4 text-sm text-slate-600 dark:text-slate-400">{new Date(item.attendanceDate).toLocaleDateString()}</td>
-                      <td className="px-4 py-4 text-sm text-slate-600 dark:text-slate-400">{new Date(item.requestedOn).toLocaleString()}</td>
-                      <td className="px-4 py-4">
-                        <div className="flex flex-wrap gap-2">
-                          {item.changeTypes.split(", ").map((change) => (
-                            <span key={change} className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-400">
-                              {change}
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="max-w-xs px-4 py-4 text-sm text-slate-600 dark:text-slate-400">
-                        <div className="line-clamp-2">{item.reason}</div>
-                      </td>
-                      <td className="px-4 py-4">
-                        <span className={`rounded-full px-3 py-1 text-xs font-medium ${getStatusBadge(item.status)}`}>
-                          {item.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-4">
-                        <div className="flex flex-wrap gap-2">
-                          <button onClick={() => handleViewDetails(item)} className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100" title="View details">
-                            <Eye size={16} />
-                          </button>
-                          {item.status.toLowerCase() === "pending" && (
-                            <>
-                              <button onClick={() => handleApproveClick(item)} className="rounded-lg bg-emerald-600 p-2 text-white hover:bg-emerald-700" title="Approve">
-                                <CheckCircle size={16} />
-                              </button>
-                              <button onClick={() => handleRejectClick(item)} className="rounded-lg bg-rose-600 p-2 text-white hover:bg-rose-700" title="Reject">
-                                <XCircle size={16} />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+        <div className="rounded-xl border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 p-4 shadow-sm">
+          <div className="text-sm font-medium text-rose-700 dark:text-rose-400">Rejected</div>
+          <div className="mt-2 text-2xl font-semibold text-rose-900 dark:text-rose-300">{summary.rejected}</div>
         </div>
       </div>
 
-      {detailsOpen && (
-        <div className="fixed inset-0 z-[60] flex justify-end bg-black/40">
-          <div className="flex h-full w-full max-w-2xl flex-col bg-white dark:bg-slate-900 shadow-2xl">
-            <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-5">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-100 text-base font-semibold text-indigo-700">
-                  {getInitials(detailsData?.employeeName || "Employee")}
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{detailsData?.employeeName || "Regularization details"}</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">{detailsData?.departmentName}</p>
-                  <p className="text-xs text-slate-400 dark:text-slate-500">Employee ID: {detailsData?.employeeCode}</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-4">
-                {detailsData && (
-                  <div className="text-right text-sm">
-                    <div className="text-slate-500 dark:text-slate-400">Attendance Date</div>
-                    <div className="font-medium text-slate-900 dark:text-slate-100">{new Date(detailsData.attendanceDate).toLocaleDateString()}</div>
-                    <div className="mt-1 text-slate-500 dark:text-slate-400">Submitted On</div>
-                    <div className="font-medium text-slate-900 dark:text-slate-100">{new Date(detailsData.requestedOn).toLocaleString()}</div>
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={closeDetailsPanel}
-                  className="rounded-full border border-slate-200 dark:border-slate-700 p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100"
-                >
-                  ×
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-y-auto px-6 py-5">
-              {detailsLoading ? (
-                <div className="flex justify-center py-8"><Loader size="md" /></div>
-              ) : detailsError ? (
-                <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{detailsError}</div>
-              ) : detailsData ? (
-                <div className="space-y-5">
-                  <div className="rounded-2xl border border-indigo-100 bg-indigo-50 dark:bg-indigo-500/10 p-4">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-indigo-500">Reason</div>
-                    <p className="mt-1 text-sm leading-6 text-slate-700 dark:text-slate-300">{detailsData.reason}</p>
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-rose-600">Current Working Time</div>
-                      <div className="mt-1 text-xl font-bold text-rose-800">{detailsData.currentWorkingTime}</div>
-                    </div>
-                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-emerald-600">After Approval (Proposed)</div>
-                      <div className="mt-1 text-xl font-bold text-emerald-800">{detailsData.proposedWorkingTime}</div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-300">Existing Sessions (Current)</div>
-                    <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700">
-                      <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-left text-sm">
-                        <thead className="bg-slate-50 dark:bg-slate-950">
-                          <tr>
-                            <th className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Session</th>
-                            <th className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Check In</th>
-                            <th className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Check Out</th>
-                            <th className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Working Time</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
-                          {detailsData.existingSessions.map((session) => (
-                            <tr key={session.sessionNumber}>
-                              <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{session.sessionNumber}</td>
-                              <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{session.checkIn}</td>
-                              <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{session.checkOut}</td>
-                              <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{session.workingTime}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="mb-2 flex items-center justify-between">
-                      <div className="text-sm font-semibold text-slate-700 dark:text-slate-300">Requested Changes</div>
-                      <span className={`rounded-full px-3 py-1 text-xs font-medium ${getStatusBadge(detailsData.status)}`}>
-                        {detailsData.status}
-                      </span>
-                    </div>
-                    <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700">
-                      <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-left text-sm">
-                        <thead className="bg-slate-50 dark:bg-slate-950">
-                          <tr>
-                            <th className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Action</th>
-                            <th className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Session</th>
-                            <th className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Current</th>
-                            <th className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Requested</th>
-                            <th className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Change</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
-                          {detailsData.changes.map((change, index) => (
-                            <tr key={`${change.changeType}-${index}`}>
-                              <td className="px-4 py-2">
-                                <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${getActionBadge(change.changeType)}`}>
-                                  {change.changeType}
-                                </span>
-                              </td>
-                              <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
-                                {change.sessionNumber}
-                                {change.isNewSession ? " (New)" : ""}
-                              </td>
-                              <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{change.current}</td>
-                              <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{change.requested}</td>
-                              <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{change.changeDescription}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  {detailsData.status === "Pending" && (
-                    <div>
-                      <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">Manager Comment</label>
-                      <textarea
-                        rows={3}
-                        value={panelComment}
-                        onChange={(e) => setPanelComment(e.target.value)}
-                        placeholder="Enter your comment..."
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-                      />
-                      {panelActionError && (
-                        <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-                          {panelActionError}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ) : null}
-            </div>
-
-            {detailsData?.status === "Pending" && (
-              <div className="flex justify-end gap-3 border-t border-slate-200 dark:border-slate-700 px-6 py-4">
-                <button
-                  type="button"
-                  disabled={panelActionLoading}
-                  onClick={() => handlePanelAction("reject")}
-                  className="rounded-xl border border-rose-300 px-5 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-60"
-                >
-                  Reject
-                </button>
-                <button
-                  type="button"
-                  disabled={panelActionLoading}
-                  onClick={() => handlePanelAction("approve")}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
-                >
-                  {panelActionLoading && <Loader size="sm" />}
-                  {panelActionLoading ? "Processing..." : "Approve"}
-                </button>
-              </div>
-            )}
-          </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="w-full sm:w-72">
+          <Input
+            leftIcon={<Search size={16} />}
+            placeholder="Search employee or reason"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
+
+        <Select value={status} onChange={(e) => setStatus(e.target.value)} className="sm:w-44">
+          <option value="Pending">Pending</option>
+          <option value="Approved">Approved</option>
+          <option value="Rejected">Rejected</option>
+          <option value="">All</option>
+        </Select>
+      </div>
+
+      <TableContainer>
+        <Table>
+          <THead>
+            <tr>
+              <TH>Employee</TH>
+              <TH>Attendance Date</TH>
+              <TH>Requested On</TH>
+              <TH>Changes</TH>
+              <TH>Reason</TH>
+              <TH>Status</TH>
+              <TH className="text-right">Action</TH>
+            </tr>
+          </THead>
+          <TBody>
+            {paginated.map((item) => (
+              <TR key={item.attendanceId}>
+                <TD>
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400">
+                      <User size={16} />
+                    </div>
+                    <div>
+                      <div className="font-medium text-slate-900 dark:text-slate-100">{item.employeeName}</div>
+                      <div className="text-sm text-slate-500 dark:text-slate-400">{item.employeeCode}</div>
+                    </div>
+                  </div>
+                </TD>
+                <TD>{new Date(item.attendanceDate).toLocaleDateString()}</TD>
+                <TD>{new Date(item.requestedOn).toLocaleString()}</TD>
+                <TD>
+                  <div className="flex flex-wrap gap-2">
+                    {item.changeTypes.split(", ").map((change) => (
+                      <span key={change} className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-400">
+                        {change}
+                      </span>
+                    ))}
+                  </div>
+                </TD>
+                <TD className="max-w-xs">
+                  <div className="line-clamp-2">{item.reason}</div>
+                </TD>
+                <TD>
+                  <StatusBadge status={item.status} />
+                </TD>
+                <TD className="text-right">
+                  <div className="flex items-center justify-end gap-1">
+                    <IconButton label="View request details" onClick={() => handleViewDetails(item)}>
+                      <Eye size={16} />
+                    </IconButton>
+                    {item.status.toLowerCase() === "pending" && (
+                      <>
+                        <IconButton label="Approve request" tone="primary" onClick={() => handleApproveClick(item)}>
+                          <CheckCircle size={16} className="text-emerald-600 dark:text-emerald-400" />
+                        </IconButton>
+                        <IconButton label="Reject request" tone="danger" onClick={() => handleRejectClick(item)}>
+                          <XCircle size={16} />
+                        </IconButton>
+                      </>
+                    )}
+                  </div>
+                </TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+        <TableLoadingOverlay show={loading} />
+      </TableContainer>
+
+      {!loading && filtered.length === 0 && (
+        <EmptyState
+          icon={Search}
+          title="No regularization requests found"
+          description="Try adjusting your search or status filter."
+        />
       )}
 
-      {modalOpen && selectedRequest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 shadow-2xl">
-            <div className="flex items-center gap-3 border-b border-slate-200 dark:border-slate-700 px-6 py-5">
-              <div className={`rounded-xl p-2 ${actionType === "approve" ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"}`}>
-                {actionType === "approve" ? <CheckCircle size={20} /> : <XCircle size={20} />}
+      {filtered.length > 0 && (
+        <Pagination page={page} pageSize={PAGE_SIZE} totalItems={filtered.length} onPageChange={setPage} />
+      )}
+
+      <Modal
+        isOpen={detailsOpen}
+        onClose={closeDetailsPanel}
+        title={detailsData?.employeeName || "Regularization details"}
+        size="lg"
+        footer={
+          detailsData?.status === "Pending" ? (
+            <>
+              <Button variant="danger" disabled={panelActionLoading} onClick={() => handlePanelAction("reject")}>
+                Reject
+              </Button>
+              <Button variant="primary" isLoading={panelActionLoading} onClick={() => handlePanelAction("approve")}>
+                Approve
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {detailsData && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4 text-sm">
+            <div className="text-slate-500 dark:text-slate-400">
+              {detailsData.departmentName}
+              <span className="mx-1">&middot;</span>
+              Employee ID: {detailsData.employeeCode}
+            </div>
+            <div className="text-right">
+              <div className="text-slate-500 dark:text-slate-400">
+                Attendance Date: <span className="font-medium text-slate-900 dark:text-slate-100">{new Date(detailsData.attendanceDate).toLocaleDateString()}</span>
               </div>
-              <div>
-                <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{actionType === "approve" ? "Approve" : "Reject"} Regularization</h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400">{selectedRequest.employeeName}</p>
+              <div className="text-slate-500 dark:text-slate-400">
+                Submitted On: <span className="font-medium text-slate-900 dark:text-slate-100">{new Date(detailsData.requestedOn).toLocaleString()}</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {detailsLoading ? (
+          <div className="flex justify-center py-8"><Loader size="md" /></div>
+        ) : detailsError ? (
+          <div className="rounded-xl border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-400">
+            {detailsError}
+          </div>
+        ) : detailsData ? (
+          <div className="space-y-5">
+            <div className="rounded-xl border border-primary-100 dark:border-primary-500/20 bg-primary-50 dark:bg-primary-500/10 p-4">
+              <div className="text-xs font-semibold uppercase tracking-wide text-primary-600 dark:text-primary-400">Reason</div>
+              <p className="mt-1 text-sm leading-6 text-slate-700 dark:text-slate-300">{detailsData.reason}</p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 p-4">
+                <div className="text-xs font-semibold uppercase tracking-wide text-rose-600 dark:text-rose-400">Current Working Time</div>
+                <div className="mt-1 text-xl font-bold text-rose-800 dark:text-rose-300">{detailsData.currentWorkingTime}</div>
+              </div>
+              <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/20 bg-emerald-50 dark:bg-emerald-500/10 p-4">
+                <div className="text-xs font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">After Approval (Proposed)</div>
+                <div className="mt-1 text-xl font-bold text-emerald-800 dark:text-emerald-300">{detailsData.proposedWorkingTime}</div>
               </div>
             </div>
 
-            <div className="px-6 py-5">
-              <p className="mb-4 text-sm text-slate-600 dark:text-slate-400">
-                Decide whether to allow this attendance adjustment request and leave an optional note for the employee.
-              </p>
-              {actionError && (
-                <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-                  {actionError}
-                </div>
-              )}
-              <textarea
-                rows={4}
-                value={comments}
-                onChange={(e) => setComments(e.target.value)}
-                placeholder={actionType === "approve" ? "Optional comments" : "Reason for rejection"}
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-              />
+            <div>
+              <div className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-300">Existing Sessions (Current)</div>
+              <TableContainer>
+                <Table>
+                  <THead>
+                    <tr>
+                      <TH>Session</TH>
+                      <TH>Check In</TH>
+                      <TH>Check Out</TH>
+                      <TH>Working Time</TH>
+                    </tr>
+                  </THead>
+                  <TBody>
+                    {detailsData.existingSessions.map((session) => (
+                      <TR key={session.sessionNumber}>
+                        <TD>{session.sessionNumber}</TD>
+                        <TD>{session.checkIn}</TD>
+                        <TD>{session.checkOut}</TD>
+                        <TD>{session.workingTime}</TD>
+                      </TR>
+                    ))}
+                  </TBody>
+                </Table>
+              </TableContainer>
             </div>
 
-            <div className="flex flex-col-reverse justify-end gap-3 border-t border-slate-200 dark:border-slate-700 px-6 py-4 sm:flex-row">
-              <button type="button" onClick={() => {
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <div className="text-sm font-semibold text-slate-700 dark:text-slate-300">Requested Changes</div>
+                <StatusBadge status={detailsData.status} />
+              </div>
+              <TableContainer>
+                <Table>
+                  <THead>
+                    <tr>
+                      <TH>Action</TH>
+                      <TH>Session</TH>
+                      <TH>Current</TH>
+                      <TH>Requested</TH>
+                      <TH>Change</TH>
+                    </tr>
+                  </THead>
+                  <TBody>
+                    {detailsData.changes.map((change, index) => (
+                      <TR key={`${change.changeType}-${index}`}>
+                        <TD>
+                          <StatusBadge
+                            status={change.changeType}
+                            tone={change.changeType.toLowerCase() === "add" ? "success" : change.changeType.toLowerCase() === "delete" ? "danger" : "warning"}
+                          />
+                        </TD>
+                        <TD>
+                          {change.sessionNumber}
+                          {change.isNewSession ? " (New)" : ""}
+                        </TD>
+                        <TD>{change.current}</TD>
+                        <TD>{change.requested}</TD>
+                        <TD>{change.changeDescription}</TD>
+                      </TR>
+                    ))}
+                  </TBody>
+                </Table>
+              </TableContainer>
+            </div>
+
+            {detailsData.status === "Pending" && (
+              <FormField label="Manager Comment">
+                <Textarea
+                  rows={3}
+                  value={panelComment}
+                  onChange={(e) => setPanelComment(e.target.value)}
+                  placeholder="Enter your comment..."
+                />
+                {panelActionError && (
+                  <div className="mt-2 rounded-lg border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 px-3 py-2 text-sm text-rose-700 dark:text-rose-400">
+                    {panelActionError}
+                  </div>
+                )}
+              </FormField>
+            )}
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        isOpen={modalOpen && !!selectedRequest}
+        onClose={() => {
+          setModalOpen(false);
+          setSelectedRequest(null);
+          setComments("");
+          setActionError(null);
+        }}
+        title={selectedRequest ? `${actionType === "approve" ? "Approve" : "Reject"} Regularization` : ""}
+        size="sm"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
                 setModalOpen(false);
                 setSelectedRequest(null);
                 setComments("");
                 setActionError(null);
-              }} className="rounded-xl border border-slate-300 dark:border-slate-600 px-5 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
-                Cancel
-              </button>
-              <button type="button" onClick={handleConfirmAction} disabled={actionLoading} className={`flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium text-white ${actionType === "approve" ? "bg-emerald-600 hover:bg-emerald-700" : "bg-rose-600 hover:bg-rose-700"}`}>
-                {actionLoading && <Loader size="sm" />}
-                {actionLoading ? "Processing..." : actionType === "approve" ? "Approve" : "Reject"}
-              </button>
-            </div>
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={actionType === "approve" ? "primary" : "danger"}
+              isLoading={actionLoading}
+              onClick={handleConfirmAction}
+            >
+              {actionType === "approve" ? "Approve" : "Reject"}
+            </Button>
+          </>
+        }
+      >
+        {selectedRequest && (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              Decide whether to allow <span className="font-medium text-slate-900 dark:text-slate-100">{selectedRequest.employeeName}</span>'s attendance adjustment request and leave an optional note for the employee.
+            </p>
+            {actionError && (
+              <div className="rounded-lg border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 px-3 py-2 text-sm text-rose-700 dark:text-rose-400">
+                {actionError}
+              </div>
+            )}
+            <Textarea
+              rows={4}
+              value={comments}
+              onChange={(e) => setComments(e.target.value)}
+              placeholder={actionType === "approve" ? "Optional comments" : "Reason for rejection"}
+            />
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 };

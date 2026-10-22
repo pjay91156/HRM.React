@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useForm } from "react-hook-form";
-import { Layers3, DoorOpen, Calendar, Clock, Users, AlignLeft, CheckCircle2 } from "lucide-react";
+import { Calendar, Clock, Users, CheckCircle2 } from "lucide-react";
 
 import floorService from '../services/floorService';
 import meetingRoomService from '../services/meetingRoomService';
@@ -10,8 +10,7 @@ import { type MeetingRoom } from "../models/MeetingRoom";
 import { type MeetingRoomBooking, type MeetingRoomBookingFormData } from "../models/MeetingRoomBooking";
 import { formatTime, todayIso } from "../utils/datetime";
 import Loader from "../components/common/Loader";
-
-const inputClass = "w-full rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-950 pl-11 pr-4 py-2.5 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:border-[#6C63FF] focus:ring-2 focus:ring-[#6C63FF]/20 focus:outline-none transition-all duration-200";
+import { Button, Card, FormField, Input, PageHeader, Select, Textarea } from "../components/ui";
 
 const BookMeetingRoom: React.FC = () => {
     const [floors, setFloors] = useState<Floor[]>([]);
@@ -111,43 +110,26 @@ const BookMeetingRoom: React.FC = () => {
 
     return (
         <div className="space-y-6 max-w-4xl mx-auto">
-            <div>
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Book a Meeting Room</h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Reserve a room for a specific date and time slot</p>
-            </div>
+            <PageHeader title="Book a Meeting Room" description="Reserve a room for a specific date and time slot" />
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <form
-                    onSubmit={handleSubmit(onSubmit)}
-                    className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-sm p-6 space-y-5"
-                >
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
-                                Floor <span className="text-red-500">*</span>
-                            </label>
-                            <div className="relative">
-                                <Layers3 size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-indigo-600 z-10" />
-                                <select {...register("floorId", { required: "Floor is required." })} className={`${inputClass} appearance-none`}>
+                <Card className="lg:col-span-2">
+                    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                            <FormField label="Floor" required error={errors.floorId?.message}>
+                                <Select {...register("floorId", { required: "Floor is required." })} error={!!errors.floorId}>
                                     <option value="">Select Floor</option>
                                     {floors.map((floor) => (
                                         <option key={floor.id} value={floor.id}>{floor.name}</option>
                                     ))}
-                                </select>
-                            </div>
-                            {errors.floorId && <p className="mt-1 text-sm text-red-500">{errors.floorId.message}</p>}
-                        </div>
+                                </Select>
+                            </FormField>
 
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
-                                Meeting Room <span className="text-red-500">*</span>
-                            </label>
-                            <div className="relative">
-                                <DoorOpen size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-indigo-600 z-10" />
-                                <select
+                            <FormField label="Meeting Room" required error={errors.meetingRoomId?.message}>
+                                <Select
                                     {...register("meetingRoomId", { required: "Meeting room is required." })}
                                     disabled={!floorId || loadingRooms}
-                                    className={`${inputClass} appearance-none`}
+                                    error={!!errors.meetingRoomId}
                                 >
                                     <option value="">
                                         {!floorId ? "Select a floor first" : loadingRooms ? "Loading rooms..." : "Select Room"}
@@ -155,69 +137,49 @@ const BookMeetingRoom: React.FC = () => {
                                     {rooms.map((room) => (
                                         <option key={room.id} value={room.id}>{room.name} (seats {room.capacity})</option>
                                     ))}
-                                </select>
-                            </div>
-                            {errors.meetingRoomId && <p className="mt-1 text-sm text-red-500">{errors.meetingRoomId.message}</p>}
+                                </Select>
+                            </FormField>
                         </div>
-                    </div>
 
-                    <div>
-                        <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
-                            Date <span className="text-red-500">*</span>
-                        </label>
-                        <div className="relative">
-                            <Calendar size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-indigo-600" />
-                            <input
+                        <FormField label="Date" required error={errors.bookingDate?.message}>
+                            <Input
                                 type="date"
                                 min={todayIso()}
+                                leftIcon={<Calendar size={16} />}
                                 {...register("bookingDate", { required: "Date is required." })}
-                                className={inputClass}
+                                error={!!errors.bookingDate}
                             />
-                        </div>
-                        {errors.bookingDate && <p className="mt-1 text-sm text-red-500">{errors.bookingDate.message}</p>}
-                    </div>
+                        </FormField>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
-                                Start Time <span className="text-red-500">*</span>
-                            </label>
-                            <div className="relative">
-                                <Clock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-indigo-600" />
-                                <input type="time" {...register("startTime", { required: "Start time is required." })} className={inputClass} />
-                            </div>
-                            {errors.startTime && <p className="mt-1 text-sm text-red-500">{errors.startTime.message}</p>}
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
-                                End Time <span className="text-red-500">*</span>
-                            </label>
-                            <div className="relative">
-                                <Clock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-indigo-600" />
-                                <input
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                            <FormField label="Start Time" required error={errors.startTime?.message}>
+                                <Input
                                     type="time"
+                                    leftIcon={<Clock size={16} />}
+                                    {...register("startTime", { required: "Start time is required." })}
+                                    error={!!errors.startTime}
+                                />
+                            </FormField>
+
+                            <FormField label="End Time" required error={errors.endTime?.message}>
+                                <Input
+                                    type="time"
+                                    leftIcon={<Clock size={16} />}
                                     {...register("endTime", {
                                         required: "End time is required.",
                                         validate: (value, formValues) =>
                                             !formValues.startTime || value > formValues.startTime || "End time must be after start time."
                                     })}
-                                    className={inputClass}
+                                    error={!!errors.endTime}
                                 />
-                            </div>
-                            {errors.endTime && <p className="mt-1 text-sm text-red-500">{errors.endTime.message}</p>}
+                            </FormField>
                         </div>
-                    </div>
 
-                    <div>
-                        <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
-                            Number of Attendees
-                        </label>
-                        <div className="relative">
-                            <Users size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-indigo-600" />
-                            <input
+                        <FormField label="Number of Attendees" error={errors.numberOfAttendees?.message}>
+                            <Input
                                 type="number"
                                 min={1}
+                                leftIcon={<Users size={16} />}
                                 {...register("numberOfAttendees", {
                                     valueAsNumber: true,
                                     validate: (value) => {
@@ -230,19 +192,12 @@ const BookMeetingRoom: React.FC = () => {
                                     }
                                 })}
                                 placeholder={selectedRoom ? `Up to ${selectedRoom.capacity}` : "Optional"}
-                                className={inputClass}
+                                error={!!errors.numberOfAttendees}
                             />
-                        </div>
-                        {errors.numberOfAttendees && <p className="mt-1 text-sm text-red-500">{errors.numberOfAttendees.message}</p>}
-                    </div>
+                        </FormField>
 
-                    <div>
-                        <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
-                            Reason <span className="text-red-500">*</span>
-                        </label>
-                        <div className="relative">
-                            <AlignLeft size={16} className="absolute left-4 top-3.5 text-indigo-600" />
-                            <textarea
+                        <FormField label="Reason" required error={errors.reason?.message}>
+                            <Textarea
                                 rows={3}
                                 {...register("reason", {
                                     validate: (value) => {
@@ -253,29 +208,27 @@ const BookMeetingRoom: React.FC = () => {
                                     }
                                 })}
                                 placeholder="e.g. Sprint planning meeting"
-                                className={`${inputClass} resize-none`}
+                                error={!!errors.reason}
                             />
-                        </div>
-                        {errors.reason && <p className="mt-1 text-sm text-red-500">{errors.reason.message}</p>}
-                    </div>
+                        </FormField>
 
-                    <button
-                        type="submit"
-                        disabled={submitting}
-                        className="w-full inline-flex items-center justify-center gap-2 bg-[#6C63FF] hover:bg-[#5B52F5] text-white text-sm font-medium px-4 py-3 rounded-xl transition-colors disabled:opacity-60"
-                    >
-                        {submitting ? <Loader size="sm" /> : (<><CheckCircle2 size={16} /> Confirm Booking</>)}
-                    </button>
-                </form>
+                        <Button type="submit" variant="primary" fullWidth isLoading={submitting} leftIcon={<CheckCircle2 size={16} />}>
+                            Confirm Booking
+                        </Button>
+                    </form>
+                </Card>
 
                 {/* EXISTING BOOKINGS PREVIEW */}
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-sm p-6 h-fit">
-                    <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-1">Already Booked</h3>
-                    <p className="text-xs text-slate-400 dark:text-slate-500 mb-4">
-                        {meetingRoomId ? "Confirmed slots for this room on the selected date." : "Select a room and date to see existing bookings."}
-                    </p>
-
-                    {loadingExisting && <Loader size="md" />}
+                <Card
+                    className="h-fit"
+                    title="Already Booked"
+                    description={meetingRoomId ? "Confirmed slots for this room on the selected date." : "Select a room and date to see existing bookings."}
+                >
+                    {loadingExisting && (
+                        <div className="flex justify-center py-4">
+                            <Loader size="md" />
+                        </div>
+                    )}
 
                     {!loadingExisting && meetingRoomId && existingBookings.length === 0 && (
                         <p className="text-sm text-emerald-600 dark:text-emerald-400">No bookings yet — this room is free all day.</p>
@@ -293,7 +246,7 @@ const BookMeetingRoom: React.FC = () => {
                             ))}
                         </ul>
                     )}
-                </div>
+                </Card>
             </div>
         </div>
     );
