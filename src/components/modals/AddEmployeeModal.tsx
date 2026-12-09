@@ -51,6 +51,13 @@ const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
     const [designations, setDesignations] = useState<any[]>([]);
     const [employees, setEmployees] = useState<any[]>([]);
 
+    // An employee can't be their own reporting manager, so exclude them when editing.
+    const managerOptions = editingEmployee
+        ? employees.filter(emp =>
+            emp.id !== editingEmployee.id &&
+            emp.email?.toLowerCase() !== editingEmployee.email?.toLowerCase())
+        : employees;
+
     useEffect(() => {
         if (formData.departmentId) {
             loadDesignations(formData.departmentId);
@@ -335,7 +342,7 @@ const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                         <option value="">
                             {!formData.departmentId ? "Select department first" : "Select Reporting Manager"}
                         </option>
-                        {employees.map((emp) => (
+                        {managerOptions.map((emp) => (
                             <option key={emp.id} value={emp.id}>
                                 {emp.firstName} {emp.lastName} ({emp.employeeCode})
                             </option>

@@ -279,7 +279,11 @@ const CourseDetails: React.FC = () => {
 
                         <TBody>
                             {modules.map((module, index) => (
-                                <TR key={module.id}>
+                                <TR
+                                    key={module.id}
+                                    onClick={() => navigate(`/courses/${courseId}/modules/${module.id}/quiz`)}
+                                    className="cursor-pointer"
+                                >
                                     <TD>{index + 1}</TD>
                                     <TD>
                                         <div className="max-w-md truncate font-medium text-slate-900 dark:text-slate-100 text-sm" title={module.title}>
@@ -301,7 +305,7 @@ const CourseDetails: React.FC = () => {
                                     <TD>
                                         <StatusBadge status={module.isActive ? "Active" : "Inactive"} />
                                     </TD>
-                                    <TD className="text-right">
+                                    <TD className="text-right" onClick={(e) => e.stopPropagation()}>
                                         <div className="flex items-center justify-end gap-1.5">
                                             <IconButton
                                                 label="Move up"

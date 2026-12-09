@@ -3,6 +3,7 @@ import leaveRequestService from "../services/leaveRequestService";
 import { Eye, Filter, Inbox, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { formatDateDMY } from "../utils/datetime";
+import LeaveDetailsModal from "../components/modals/LeaveDetailsModal";
 import {
   Button,
   Card,
@@ -32,6 +33,8 @@ interface LeaveRequest {
   reason: string;
   status: number;
   appliedOn: string;
+  leaveDuration?: number;
+  approverComments?: string | null;
 }
 
 // Status starts from 1 as requested
@@ -51,6 +54,7 @@ const MyLeaves: React.FC = () => {
   const [page, setPage] = useState(1);
   const [fromDateFilter, setFromDateFilter] = useState("");
   const [toDateFilter, setToDateFilter] = useState("");
+  const [viewingLeave, setViewingLeave] = useState<LeaveRequest | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -161,8 +165,7 @@ const MyLeaves: React.FC = () => {
                     <StatusBadge status={config?.label ?? "Unknown"} />
                   </TD>
                   <TD>
-                    {/* TODO(design-pass): this view action has no onClick handler wired up in the original code - preserved as-is */}
-                    <IconButton label="View leave request" tone="primary">
+                    <IconButton label="View leave request" tone="primary" onClick={() => setViewingLeave(leave)}>
                       <Eye size={16} />
                     </IconButton>
                   </TD>
@@ -185,6 +188,13 @@ const MyLeaves: React.FC = () => {
       {filteredLeaves.length > 0 && (
         <Pagination page={page} pageSize={PAGE_SIZE} totalItems={filteredLeaves.length} onPageChange={setPage} />
       )}
+
+      <LeaveDetailsModal
+        isOpen={!!viewingLeave}
+        leave={viewingLeave}
+        statusLabel={statusConfig.find(c => c.status === viewingLeave?.status)?.label ?? "Unknown"}
+        onClose={() => setViewingLeave(null)}
+      />
     </div>
   );
 };

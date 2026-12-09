@@ -49,17 +49,27 @@ const startQuizAttempt = async (courseId: string, moduleId?: string) => {
     return response.data;
 };
 
-// Only the selections are sent; the score is calculated on the server.
-const submitQuizAttempt = async (courseId: string, moduleId: string | undefined, attemptId: string, selections: QuizSelections) => {
-    const answers = Object.entries(selections).map(([questionId, selectedOptionIds]) => ({
+const toAnswers = (selections: QuizSelections) =>
+    Object.entries(selections).map(([questionId, selectedOptionIds]) => ({
         questionId,
         selectedOptionIds
     }));
 
+// Only the selections are sent; the score is calculated on the server.
+const submitQuizAttempt = async (courseId: string, moduleId: string | undefined, attemptId: string, selections: QuizSelections) => {
     const response = await api.post(
         `${quizUrl(courseId, moduleId)}/attempts/${attemptId}/submit`,
-        { answers },
+        { answers: toAnswers(selections) },
         { skipSuccessToast: true }
+    );
+    return response.data;
+};
+
+// Saves the answers chosen so far on an open attempt ("Save for Later").
+const saveQuizAnswers = async (courseId: string, moduleId: string | undefined, attemptId: string, selections: QuizSelections) => {
+    const response = await api.put(
+        `${quizUrl(courseId, moduleId)}/attempts/${attemptId}/answers`,
+        { answers: toAnswers(selections) }
     );
     return response.data;
 };
@@ -83,6 +93,7 @@ const learningService = {
     completeLearning,
     startQuizAttempt,
     submitQuizAttempt,
+    saveQuizAnswers,
     getQuizAttempts,
     getQuizAttemptResult
 };

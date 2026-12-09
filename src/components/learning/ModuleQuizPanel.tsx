@@ -78,12 +78,22 @@ const ModuleQuizPanel: React.FC<ModuleQuizPanelProps> = ({
             const response = await learningService.startQuizAttempt(courseId, moduleId);
             const started: QuizAttemptForTaking = response.data;
 
+            const saved: QuizSelections = {};
+            (started.savedAnswers ?? []).forEach((answer) => {
+                saved[answer.questionId] = answer.selectedOptionIds;
+            });
+
             setSelections((current) => {
-                if (attempt?.attemptId !== started.attemptId) return {};
+                // Same attempt still in memory: keep those answers, as they may be newer
+                // than the saved ones. Otherwise use the answers saved on the server
+                // (empty for a brand-new attempt).
+                const previous = attempt?.attemptId === started.attemptId
+                    ? current
+                    : saved;
 
                 const kept: QuizSelections = {};
                 started.questions.forEach((question) => {
-                    const validIds = (current[question.id] ?? []).filter((id) =>
+                    const validIds = (previous[question.id] ?? []).filter((id) =>
                         question.options.some((option) => option.id === id)
                     );
                     if (validIds.length > 0) kept[question.id] = validIds;
@@ -97,6 +107,25 @@ const ModuleQuizPanel: React.FC<ModuleQuizPanelProps> = ({
             await reloadHistory();
         } catch (error) {
             console.error("Error starting quiz attempt:", error);
+        } finally {
+            setWorking(false);
+        }
+    };
+
+    // Stores the answers on the server so the attempt can be resumed later, even
+    // after signing out or on another device.
+    const saveForLater = async () => {
+        if (!attempt) return;
+
+        try {
+            setWorking(true);
+            await learningService.saveQuizAnswers(courseId, moduleId, attempt.attemptId, selections);
+            setView("intro");
+            await reloadHistory();
+            onChanged();
+        } catch (error) {
+            // The error message is shown by the API layer; stay on the quiz so nothing is lost.
+            console.error("Error saving quiz answers:", error);
         } finally {
             setWorking(false);
         }
@@ -267,10 +296,10 @@ const ModuleQuizPanel: React.FC<ModuleQuizPanelProps> = ({
                         }}
                     />
                     <div className="flex justify-end gap-2">
-                        <Button variant="secondary" onClick={() => setView("intro")}>
+                        <Button variant="secondary" onClick={saveForLater} isLoading={working}>
                             Save for Later
                         </Button>
-                        <Button variant="primary" onClick={goToReview}>
+                        <Button variant="primary" onClick={goToReview} disabled={working}>
                             Review Answers
                         </Button>
                     </div>

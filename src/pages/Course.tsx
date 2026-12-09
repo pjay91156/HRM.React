@@ -230,7 +230,11 @@ const CoursePage: React.FC = () => {
 
                     <TBody>
                         {paginatedCourses.map(course => (
-                            <TR key={course.id}>
+                            <TR
+                                key={course.id}
+                                onClick={() => navigate(`/courses/${course.id}`)}
+                                className="cursor-pointer"
+                            >
                                 <TD>
                                     <div className="flex items-center gap-3">
                                         <CourseThumbnail
@@ -256,7 +260,7 @@ const CoursePage: React.FC = () => {
                                     <StatusBadge status={course.isActive ? "Active" : "Inactive"} />
                                 </TD>
                                 <TD>{formatDateDMY(course.createdAt)}</TD>
-                                <TD className="text-right">
+                                <TD className="text-right" onClick={(e) => e.stopPropagation()}>
                                     <div className="flex items-center justify-end gap-1.5">
                                         <IconButton label="Manage modules" tone="primary" onClick={() => navigate(`/courses/${course.id}`)}>
                                             <Layers size={15} />

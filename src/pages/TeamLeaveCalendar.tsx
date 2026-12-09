@@ -82,8 +82,8 @@ const TeamLeaveCalendar: React.FC = () => {
       <PageHeader
         title="Leave Calendar"
         actions={
-          <div className="flex gap-3">
-            <Button variant="secondary" size="sm" onClick={() => setCurrentDate(new Date())}>
+          <div className="flex items-center gap-3">
+            <Button variant="secondary" size="md" onClick={() => setCurrentDate(new Date())}>
               Today
             </Button>
             <div className="w-36">

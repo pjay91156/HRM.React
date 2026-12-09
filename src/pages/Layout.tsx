@@ -211,6 +211,8 @@ const Layout: React.FC = () => {
 
     const dropdownRef = useRef<HTMLDivElement>(null);
     const notifRef = useRef<HTMLDivElement>(null);
+    // IDs of notifications already in the list, used to drop duplicate live pushes.
+    const seenNotificationIds = useRef(new Set<string>());
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -219,6 +221,7 @@ const Layout: React.FC = () => {
     const loadNotifications = async () => {
         try {
             const data = await getMyNotifications();
+            data.notifications.forEach((n: NotificationItem) => seenNotificationIds.current.add(n.id));
             setNotifications(data.notifications);
             setUnreadCount(data.unreadCount);
         } catch (error) {
@@ -249,12 +252,29 @@ useEffect(() => {
         return;
     }
 
-    let connection: HubConnection;
+    let connection: HubConnection | undefined;
+    // Set on cleanup. React StrictMode runs mount -> cleanup -> mount before the
+    // connection has finished starting, so without this flag the first (already
+    // cleaned-up) mount would still attach its handler once start() resolves,
+    // leaving two handlers on the shared connection and showing every
+    // notification twice.
+    let isCancelled = false;
+
+    const handleNewNotification = (notification: NotificationItem) => {
+        // Ignore a notification that's already shown.
+        if (seenNotificationIds.current.has(notification.id)) return;
+        seenNotificationIds.current.add(notification.id);
+
+        setNotifications((prev) => [notification, ...prev]);
+        setUnreadCount((prev) => prev + 1);
+    };
 
     const connectSignalR = async () => {
         try {
-            connection = await startNotificationConnection(token);
+            const conn = await startNotificationConnection(token);
+            if (isCancelled) return;
 
+            connection = conn;
             connection.on(
                 "ReceiveNotification",
                 handleNewNotification
@@ -264,20 +284,10 @@ useEffect(() => {
         }
     };
 
-    const handleNewNotification = (notification: NotificationItem) => {
-        console.log("New notification received:", notification);
-
-        setNotifications((prev) => [
-            notification,
-            ...prev,
-        ]);
-
-        setUnreadCount((prev) => prev + 1);
-    };
-
     connectSignalR();
 
     return () => {
+        isCancelled = true;
         connection?.off(
             "ReceiveNotification",
             handleNewNotification

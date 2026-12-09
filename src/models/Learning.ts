@@ -77,6 +77,8 @@ export interface QuizAttemptForTaking {
     passingPercentage: number;
     startedAt: string;
     questions: QuizQuestionForTaking[];
+    // Answers saved earlier with "Save for Later"; empty for a new attempt.
+    savedAnswers: { questionId: string; selectedOptionIds: string[] }[];
 }
 
 export interface QuizAttemptSummary {
